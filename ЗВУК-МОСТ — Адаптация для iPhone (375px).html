@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ЗВУК-МОСТ — Мессенджер</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #1b263b;
+      --surface-2: #121b2e;
+      --header: #0f172a;
+      --border: #2a3954;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --bubble-out: #0b5f8a;
+      --bubble-in: #1f2d44;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-width: 780px;
+      margin: 0 auto;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface-2);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      overflow-x: hidden;
+    }
+
+    /* Header — compact & safe for 375px iPhone */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 8px;
+      background: var(--header);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      min-width: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
+    }
+
+    .brand-info {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-status {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .status-dot.rx { background: var(--ok); animation: pulse 1.2s infinite; }
+    .status-dot.tx { background: var(--warn); animation: pulse 0.9s infinite; }
+    .status-dot.err { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 40px;
+      min-height: 40px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-pill:hover { background: #27364f; }
+    .btn-pill.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--ok);
+      color: #6ee7b7;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      min-height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.15s;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .icon-btn:hover { background: #27364f; }
+
+    /* Compact Mic Error / HTTPS Banner — wraps cleanly on 375px */
+    .mic-banner {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border-bottom: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 12px;
+      line-height: 1.35;
+      flex-shrink: 0;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .mic-banner.show { display: flex; }
+
+    #mic-banner-text {
+      flex: 1 1 200px;
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .mic-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .retry-btn {
+      border: 1px solid rgba(254, 202, 202, 0.5);
+      background: rgba(239, 68, 68, 0.28);
+      color: #fff;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .retry-btn:hover { background: rgba(239, 68, 68, 0.45); }
+
+    /* Compact Audio Visualizer + VU Meter Bar */
+    .viz-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background: #0d1526;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .viz-bar.show { display: flex; }
+
+    #viz-canvas {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 24px;
+      border-radius: 6px;
+      background: #080e1a;
+      display: block;
+    }
+
+    .vu-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .vu-track {
+      width: 46px;
+      height: 7px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .vu-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444);
+      transition: width 0.06s linear;
+    }
+
+    .viz-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    /* Chat Feed */
+    .chat-feed {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scroll-behavior: smooth;
+    }
+
+    .day-divider {
+      align-self: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.72);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin: 2px 0;
+    }
+
+    .msg-row { display: flex; width: 100%; }
+    .msg-row.out { justify-content: flex-end; }
+    .msg-row.in { justify-content: flex-start; }
+
+    .bubble {
+      max-width: 84%;
+      padding: 9px 12px;
+      border-radius: 16px;
+      font-size: 14.5px;
+      line-height: 1.4;
+      position: relative;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      word-break: break-word;
+    }
+
+    .msg-row.out .bubble { background: var(--bubble-out); border-bottom-right-radius: 4px; }
+    .msg-row.in .bubble { background: var(--bubble-in); border-bottom-left-radius: 4px; }
+
+    .bubble img {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 10px;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .bubble audio {
+      width: 220px;
+      max-width: 100%;
+      height: 36px;
+      margin-bottom: 4px;
+    }
+
+    .file-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 8px 10px;
+      border-radius: 10px;
+      margin-bottom: 4px;
+    }
+
+    .file-icon { font-size: 22px; }
+    .file-meta { min-width: 0; flex: 1; }
+    .file-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-size { font-size: 11px; color: #cbd5e1; }
+
+    .morse-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #fde68a;
+      background: rgba(0, 0, 0, 0.24);
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+
+    .bubble-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: rgba(241, 245, 249, 0.72);
+    }
+
+    .wav-link {
+      background: none;
+      border: none;
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+    }
+
+    .wav-link:hover { color: #bae6fd; }
+
+    /* Attachment Preview Bar */
+    .attachment-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #1a253a;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .attachment-bar.show { display: flex; }
+
+    .att-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    /* Composer — flex-shrink: 0 so iOS keyboard pushes cleanly */
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      padding: 7px 8px;
+      background: var(--header);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .composer-btn {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: 0.15s;
+      padding: 0;
+    }
+
+    .composer-btn:hover { background: #2b3c58; }
+    .composer-btn.recording {
+      background: var(--danger);
+      color: #fff;
+      animation: pulse 1s infinite;
+    }
+    .composer-btn.send { background: var(--accent-dark); color: #fff; }
+    .composer-btn.send:hover { background: var(--accent); color: #082f49; }
+
+    #msg-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 20px;
+      padding: 9px 13px;
+      font-size: 16px;
+      line-height: 1.3;
+      font-family: inherit;
+      resize: none;
+      max-height: 104px;
+      min-height: 40px;
+      outline: none;
+    }
+
+    #msg-input:focus { border-color: var(--accent); }
+
+    /* Modals — scrollable inside 85dvh for compact iPhones */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 20, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 85dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-title { font-size: 17px; font-weight: 700; margin: 0; }
+
+    .step {
+      display: flex;
+      gap: 11px;
+      padding: 9px 11px;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-dark);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .setting-group { margin-bottom: 14px; }
+
+    .setting-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    .full-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .full-btn.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent-dark);
+      color: #fff;
+    }
+
+    .full-btn.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .full-btn:hover { filter: brightness(1.1); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      z-index: 60;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      max-width: 92%;
+    @media (max-width: 400px) {
+      .avatar { width: 32px; height: 32px; font-size: 15px; }
+      .brand-title { font-size: 13px; }
+      .btn-pill { padding: 0 9px; font-size: 12px; min-height: 36px; min-width: 36px; }
+      .icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; font-size: 14px; }
+      .btn-pill .hide-sm { display: none; }
+      .vu-track { width: 38px; }
+      .bubble { max-width: 88%; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="avatar">🔊</div>
+        <div class="brand-info">
+          <div class="brand-title">ЗВУК-МОСТ</div>
+          <div class="brand-status">
+            <span id="status-dot" class="status-dot"></span>
+            <span id="status-text">Готов • 4-FSK</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-listen" class="btn-pill" type="button" title="Включить микрофон для приёма">
+          <span id="listen-icon">🎙</span>
+          <span id="listen-label">Слушать</span>
+        </button>
+        <button id="btn-test" class="icon-btn" type="button" title="Быстрый тест передачи и приёма">🔄</button>
+        <button id="btn-guide" class="icon-btn" type="button" title="Как пользоваться">?</button>
+        <button id="btn-settings" class="icon-btn" type="button" title="Настройки">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Mic Error / HTTPS Hint Banner -->
+    <div id="mic-banner" class="mic-banner">
+      <div id="mic-banner-text"></div>
+      <div class="mic-banner-actions">
+        <button id="btn-retry-mic" class="retry-btn" type="button">Повторить запрос микрофона</button>
+        <button id="btn-close-banner" class="icon-btn" type="button" style="width:28px;height:28px;font-size:12px;">✕</button>
+      </div>
+    </div>
+
+    <!-- Compact Audio Visualizer + VU Meter -->
+    <div id="viz-bar" class="viz-bar">
+      <canvas id="viz-canvas"></canvas>
+      <div class="vu-wrap" title="Уровень сигнала микрофона">
+        <div class="vu-track"><div id="vu-fill" class="vu-fill"></div></div>
+      </div>
+      <div id="viz-label" class="viz-label">Ожидание</div>
+    </div>
+
+    <!-- Chat Feed -->
+    <main id="chat-feed" class="chat-feed">
+      <div class="day-divider">Сегодня</div>
+    </main>
+
+    <!-- Attachment Preview -->
+    <div id="attachment-bar" class="attachment-bar">
+      <div id="att-info" class="att-info"></div>
+      <button id="btn-remove-att" class="icon-btn" type="button" style="width:30px;height:30px;font-size:13px;" title="Убрать">✕</button>
+    </div>
+
+    <!-- Bottom Composer -->
+    <form id="composer" class="composer">
+      <button id="btn-attach" class="composer-btn" type="button" title="Прикрепить фото или файл">📎</button>
+      <input id="input-attach" type="file" accept="image/*,*/*" hidden />
+
+      <textarea id="msg-input" rows="1" placeholder="Сообщение..."></textarea>
+
+      <button id="btn-voice" class="composer-btn" type="button" title="Записать голосовое сообщение">🎤</button>
+      <button id="btn-send" class="composer-btn send" type="submit" title="Отправить через звук">➤</button>
+    </form>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Guide Modal (?) -->
+  <div id="modal-guide" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Как пользоваться «ЗВУК-МОСТ»</h2>
+        <button class="icon-btn" type="button" data-close="modal-guide">✕</button>
+      </div>
+      <div class="step">
+        <div class="step-num">1</div>
+        <div><strong>Откройте через HTTPS или localhost</strong> — браузеры блокируют доступ к микрофону на обычном <code>http://</code> и <code>file://</code>.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div>На принимающем устройстве нажмите <strong>«Слушать»</strong> и разрешите доступ к микрофону. Полоска VU-метра покажет, слышит ли микрофон звук.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div>На отправляющем напишите текст, прикрепите фото/файл (📎) или запишите голосовое (🎤) и нажмите <strong>➤</strong>.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div><strong>Держите динамик рядом с микрофоном</strong> (10–30 см) на громкости 60–80%, пока играет сигнал.</div>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);line-height:1.45;margin:12px 0 14px;">
+        <strong>Режимы:</strong><br>
+        • <strong>4-FSK</strong> — быстрый цифровой звук для текста, фото, голосовых и файлов.<br>
+        • <strong>Морзе</strong> — классическая азбука Морзе (только короткий текст).
+      </p>
+      <button class="full-btn primary" type="button" data-close="modal-guide">Понятно, закрыть</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal (⚙️) -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Настройки</h2>
+        <button class="icon-btn" type="button" data-close="modal-settings">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Режим передачи звука</span>
+        <div class="mode-switch">
+          <button id="mode-fsk" class="mode-btn active" type="button">⚡ 4-FSK (всё)</button>
+          <button id="mode-morse" class="mode-btn" type="button">•— Морзе (текст)</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Громкость сигнала: <span id="vol-val">75%</span></span>
+        <input id="cfg-vol" type="range" min="10" max="100" step="5" value="75" style="width:100%;" />
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Проверка и файлы</span>
+        <button id="btn-loopback" class="full-btn primary" type="button">🔄 Тест (Loopback) в этом окне</button>
+        <button id="btn-import-wav" class="full-btn" type="button">📥 Загрузить и расшифровать WAV</button>
+        <input id="input-wav" type="file" accept=".wav,audio/wav" hidden />
+        <button id="btn-clear-chat" class="full-btn danger" type="button">🗑 Очистить историю чата</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===========================
+    // 1. CRC32 & HELPERS
+    // ===========================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function formatSize(b) {
+      if (b < 1024) return b + ' Б';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' КБ';
+      return (b / (1024 * 1024)).toFixed(2) + ' МБ';
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    let toastTimer = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function getBestAudioMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+      for (const m of candidates) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return '';
+    }
+
+    // ===========================
+    // 2. MORSE (RU / EN / DIGITS)
+    // ===========================
+    const MORSE_MAP = {
+      'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---',
+      'K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-',
+      'U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..',
+      'А':'.-','Б':'-...','В':'.--','Г':'--.','Д':'-..','Е':'.','Ж':'...-','З':'--..','И':'..','Й':'.---',
+      'К':'-.-','Л':'.-..','М':'--','Н':'-.','О':'---','П':'.--.','Р':'.-.','С':'...','Т':'-','У':'..-',
+      'Ф':'..-.','Х':'....','Ц':'-.-.','Ч':'---.','Ш':'----','Щ':'--.-','Ъ':'--.--','Ы':'-.--','Ь':'-..-',
+      'Э':'..-..','Ю':'..--','Я':'.-.-',
+      '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.',
+      '.':'.-.-.-',',':'--..--','?':'..--..','!':'-.-.--','-':'-....-',' ':'/'
+    };
+    const MORSE_REV = Object.fromEntries(
+      Object.entries(MORSE_MAP).filter(([k]) => k !== ' ').map(([k, v]) => [v, k])
+    );
+
+    function textToMorse(str) {
+      return str.toUpperCase().split('').map(c => MORSE_MAP[c] || '').filter(Boolean).join(' ');
+    }
+
+    // ===========================
+    // 3. PACKET FRAMING (ZM01)
+    // ===========================
+    const MAGIC = [0x5a, 0x4d, 0x30, 0x31]; // 'ZM01'
+    const TYPE_TO_ID = { text: 1, image: 2, audio: 3, file: 4 };
+    const ID_TO_TYPE = { 1: 'text', 2: 'image', 3: 'audio', 4: 'file' };
+
+    function buildPacket({ type, name = '', payload }) {
+      const nameBytes = new TextEncoder().encode((name || '').slice(0, 64));
+      const data = payload instanceof Uint8Array ? payload : new Uint8Array(payload);
+      const buf = new Uint8Array(4 + 1 + 1 + nameBytes.length + 4 + data.length + 4);
+      const view = new DataView(buf.buffer);
+      let off = 0;
+      buf.set(MAGIC, off); off += 4;
+      buf[off++] = TYPE_TO_ID[type] || 4;
+      buf[off++] = nameBytes.length;
+      buf.set(nameBytes, off); off += nameBytes.length;
+      view.setUint32(off, data.length, false); off += 4;
+      buf.set(data, off); off += data.length;
+      const sum = crc32(buf.subarray(0, off));
+      view.setUint32(off, sum, false);
+      return buf;
+    }
+
+    function parsePacket(buf) {
+      if (buf.length < 14) return { error: 'Пакет повреждён' };
+      for (let i = 0; i < 4; i++) {
+        if (buf[i] !== MAGIC[i]) return { error: 'Неизвестный формат пакета' };
+      }
+      const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      let off = 4;
+      const type = ID_TO_TYPE[buf[off++]] || 'file';
+      const nameLen = buf[off++];
+      if (off + nameLen + 4 > buf.length) return { error: 'Ошибка заголовка имени' };
+      const name = new TextDecoder().decode(buf.subarray(off, off + nameLen));
+      off += nameLen;
+      const len = view.getUint32(off, false);
+      off += 4;
+      if (off + len + 4 > buf.length) return { error: 'Неполные данные' };
+      const payload = buf.slice(off, off + len);
+      off += len;
+      const expected = view.getUint32(off, false);
+      const actual = crc32(buf.subarray(0, off));
+      if (expected !== actual) return { error: 'Ошибка контрольной суммы CRC32' };
+      return { ok: true, type, name, payload, crc: actual.toString(16).toUpperCase().padStart(8, '0') };
+    }
+
+    // ===========================
+    // 4. STATE & LOCAL STORAGE
+    // ===========================
+    const STORAGE_KEY = 'zvuk_most_history_v2';
+    const state = {
+      mode: 'fsk', // 'fsk' | 'morse'
+      carrier: 1800,
+      baud: 44,
+      volume: 0.75,
+      audioCtx: null,
+      analyser: null,
+      micStream: null,
+      rxTimer: null,
+      isRx: false,
+      isTx: false,
+      micError: '',
+      currentRms: 0,
+      attachment: null,
+      mediaRecorder: null,
+      voiceChunks: [],
+      isRecording: false,
+      rxInFrame: false,
+      rxSilence: 0,
+      morseBuf: '',
+      morseText: '',
+      morseToneStart: 0,
+      morseSilenceStart: 0,
+      morseLastTone: false,
+      history: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function ensureAudioContextFromGesture() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('Web Audio API не поддерживается этим браузером');
+      if (!state.audioCtx) state.audioCtx = new AC();
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    function showMicBanner(msg) {
+      state.micError = msg;
+      $('mic-banner-text').textContent = msg;
+      $('mic-banner').classList.add('show');
+      updateStatus();
+    }
+
+    function hideMicBanner() {
+      state.micError = '';
+      $('mic-banner').classList.remove('show');
+      updateStatus();
+    }
+
+    function mapMicError(err) {
+      const name = err?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        return 'Доступ запрещён — разрешите микрофон в настройках браузера и нажмите «Повторить».';
+      }
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return 'Микрофон не найден. Подключите гарнитуру или проверьте устройство.';
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return 'Микрофон занят другим приложением. Закройте его и попробуйте снова.';
+      }
+      if (name === 'SecurityError') {
+        return 'Нужен HTTPS или localhost. Откройте страницу по защищённому адресу.';
+      }
+      return 'Ошибка микрофона: ' + (err?.message || name || 'неизвестно');
+    }
+
+    async function requestMicrophoneStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const proto = location.protocol;
+        const hint = (proto === 'file:' || (proto === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'))
+          ? 'Микрофон требует HTTPS или localhost (сейчас открыто через ' + proto + '//).'
+          : 'Ваш браузер не поддерживает доступ к микрофону (mediaDevices.getUserMedia).';
+        const e = new Error(hint);
+        e.name = 'SecurityError';
+        throw e;
+      }
+
+      // First try raw acoustic constraints without AGC/noiseSuppression/echoCancellation
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+      } catch (firstErr) {
+        // Fallback for strict mobile browsers / old drivers
+        if (firstErr && (firstErr.name === 'OverconstrainedError' || firstErr.name === 'TypeError')) {
+          return await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        throw firstErr;
+      }
+    }
+
+    function updateStatus() {
+      const dot = $('status-dot');
+      const txt = $('status-text');
+      const vizBar = $('viz-bar');
+      const modeName = state.mode === 'fsk' ? '4-FSK' : 'Морзе';
+
+      if (state.isTx) {
+        dot.className = 'status-dot tx';
+        txt.textContent = `Передача (${modeName})...`;
+        vizBar.classList.add('show');
+        $('viz-label').textContent = 'TX • Звук';
+      } else if (state.isRx) {
+        dot.className = 'status-dot rx';
+        txt.textContent = `Слушаю (${modeName})`;
+        vizBar.classList.add('show');
+        $('viz-label').textContent = state.rxInFrame ? 'RX • Приём...' : 'RX • Слушаю';
+      } else if (state.micError) {
+        dot.className = 'status-dot err';
+        txt.textContent = 'Ошибка микрофона';
+        vizBar.classList.remove('show');
+      } else {
+        dot.className = 'status-dot';
+        txt.textContent = `Готов • ${modeName}`;
+        vizBar.classList.remove('show');
+      }
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(-40)));
+      } catch (_) {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list) || !list.length) return false;
+        state.history = list;
+        for (const item of list) {
+          addMessage({
+            dir: item.dir,
+            type: item.type,
+            name: item.name,
+            text: item.text,
+            mime: item.mime,
+            bytes: item.b64 ? base64ToBytes(item.b64) : undefined,
+            time: item.time,
+            persist: false
+          });
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // ===========================
+    // 5. AUDIO SYNTHESIS (TX)
+    // ===========================
+    function fskTones() {
+      const step = 220;
+      const c = state.carrier;
+      return [c - step * 1.5, c - step * 0.5, c + step * 0.5, c + step * 1.5];
+    }
+
+    function synthFsk(packetBytes, sampleRate = 22050) {
+      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
+      const tones = fskTones();
+      const syncFreq = state.carrier + 950;
+      const dibits = [];
+
+      for (let i = 0; i < 16; i++) dibits.push(3);
+      dibits.push(0, 3, 1, 2, 0, 3, 1, 2);
+
+      const len = packetBytes.length;
+      const stream = new Uint8Array(4 + len);
+      stream[0] = (len >>> 24) & 0xff;
+      stream[1] = (len >>> 16) & 0xff;
+      stream[2] = (len >>> 8) & 0xff;
+      stream[3] = len & 0xff;
+      stream.set(packetBytes, 4);
+
+      for (let i = 0; i < stream.length; i++) {
+        const b = stream[i];
+        dibits.push((b >>> 6) & 3, (b >>> 4) & 3, (b >>> 2) & 3, b & 3);
+      }
+      for (let i = 0; i < 8; i++) dibits.push(0);
+
+      const total = dibits.length * sps + Math.floor(sampleRate * 0.12);
+      const pcm = new Float32Array(total);
+      let phase = 0;
+      for (let s = 0; s < dibits.length; s++) {
+        const freq = s < 16 ? syncFreq : tones[dibits[s]];
+        const base = s * sps;
+        for (let n = 0; n < sps; n++) {
+          let env = 1;
+          if (n < 12) env = n / 12;
+          else if (n > sps - 12) env = (sps - n) / 12;
+          phase += (2 * Math.PI * freq) / sampleRate;
+          pcm[base + n] = Math.sin(phase) * env * state.volume * 0.85;
+        }
+      }
+      return { pcm, sampleRate, duration: total / sampleRate };
+    }
+
+    function synthMorse(text, sampleRate = 22050) {
+      const morse = textToMorse(text);
+      const dotSec = 1.2 / 18;
+      const out = [];
+      let phase = 0;
+      const addTone = (sec) => {
+        const n = Math.floor(sec * sampleRate);
+        const r = Math.floor(sampleRate * 0.006);
+        for (let i = 0; i < n; i++) {
+          const env = i < r ? i / r : (i > n - r ? (n - i) / r : 1);
+          phase += (2 * Math.PI * state.carrier) / sampleRate;
+          out.push(Math.sin(phase) * env * state.volume * 0.85);
+        }
+      };
+      const addSil = (sec) => {
+        const n = Math.floor(sec * sampleRate);
+        for (let i = 0; i < n; i++) out.push(0);
+      };
+
+      addSil(0.12);
+      for (const ch of morse) {
+        if (ch === '.') { addTone(dotSec); addSil(dotSec); }
+        else if (ch === '-') { addTone(dotSec * 3); addSil(dotSec); }
+        else if (ch === ' ') addSil(dotSec * 2);
+        else if (ch === '/') addSil(dotSec * 4);
+      }
+      addSil(0.15);
+      const pcm = new Float32Array(out);
+      return { pcm, sampleRate, duration: pcm.length / sampleRate };
+    }
+
+    function pcmToWavBlob(pcm, sampleRate) {
+      const buf = new ArrayBuffer(44 + pcm.length * 2);
+      const v = new DataView(buf);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true);
+      w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+      let off = 44;
+      for (let i = 0; i < pcm.length; i++) {
+        const s = Math.max(-1, Math.min(1, pcm[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        off += 2;
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    async function playPcm(pcm, sampleRate) {
+      const ctx = ensureAudioContextFromGesture();
+      const buf = ctx.createBuffer(1, pcm.length, sampleRate);
+      buf.getChannelData(0).set(pcm);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      if (state.analyser) src.connect(state.analyser);
+      state.isTx = true;
+      updateStatus();
+      await new Promise((resolve) => {
+        src.onended = resolve;
+        src.start();
+      });
+      state.isTx = false;
+      updateStatus();
+    }
+
+    // ===========================
+    // 6. AUDIO DECODING (RX)
+    // ===========================
+    function goertzel(samples, sampleRate, freq) {
+      const n = samples.length;
+      if (!n) return 0;
+      const k = Math.round((n * freq) / sampleRate);
+      const w = (2 * Math.PI * k) / n;
+      const cos = Math.cos(w);
+      const coeff = 2 * cos;
+      let q0 = 0, q1 = 0, q2 = 0;
+      for (let i = 0; i < n; i++) {
+        q0 = coeff * q1 - q2 + samples[i];
+        q2 = q1;
+        q1 = q0;
+      }
+      const re = q1 - q2 * cos;
+      const im = q2 * Math.sin(w);
+      return Math.sqrt(re * re + im * im) / n;
+    }
+
+    function decodeFsk(pcm, sampleRate) {
+      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
+      const freqs = [state.carrier + 950, ...fskTones()];
+      const totalSyms = Math.floor(pcm.length / sps);
+      const dibits = [];
+      let startAt = -1;
+
+      for (let s = 0; s < totalSyms; s++) {
+        const slice = pcm.subarray(s * sps, (s + 1) * sps);
+        let best = 0, maxMag = -1;
+        for (let f = 0; f < freqs.length; f++) {
+          const m = goertzel(slice, sampleRate, freqs[f]);
+          if (m > maxMag) { maxMag = m; best = f; }
+        }
+        if (best === 0 && startAt === -1 && s + 24 < totalSyms) {
+          startAt = s + 24;
+          continue;
+        }
+        if (startAt !== -1 && s >= startAt) {
+          dibits.push(Math.max(0, best - 1));
+        }
+      }
+      if (dibits.length < 16) return { error: 'Сигнал не распознан' };
+      const bytes = [];
+      for (let i = 0; i + 3 < dibits.length; i += 4) {
+        bytes.push((dibits[i] << 6) | (dibits[i + 1] << 4) | (dibits[i + 2] << 2) | dibits[i + 3]);
+      }
+      if (bytes.length < 4) return { error: 'Повреждён заголовок длины' };
+      const len = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+      if (!len || 4 + len > bytes.length) return { error: 'Пакет принят не полностью' };
+      return parsePacket(new Uint8Array(bytes.slice(4, 4 + len)));
+    }
+
+    function stopListen() {
+      clearInterval(state.rxTimer);
+      state.rxTimer = null;
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(t => t.stop());
+        state.micStream = null;
+      }
+      state.analyser = null;
+      state.isRx = false;
+      state.rxInFrame = false;
+      state.currentRms = 0;
+      $('vu-fill').style.width = '0%';
+      $('btn-listen').classList.remove('active');
+      $('listen-label').textContent = 'Слушать';
+      updateStatus();
+    }
+
+    async function startListen() {
+      try {
+        const ctx = ensureAudioContextFromGesture();
+        const stream = await requestMicrophoneStream();
+        hideMicBanner();
+
+        state.micStream = stream;
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        src.connect(analyser);
+        state.analyser = analyser;
+
+        state.isRx = true;
+        $('btn-listen').classList.add('active');
+        $('listen-label').textContent = 'Стоп';
+        updateStatus();
+        showToast('Микрофон активен! Жду звуковое сообщение...');
+
+        const timeBuf = new Float32Array(analyser.fftSize);
+        const maxRing = ctx.sampleRate * 12;
+        const ring = new Float32Array(maxRing);
+        let ringLen = 0;
+
+        state.rxTimer = setInterval(() => {
+          if (!state.analyser) return;
+          analyser.getFloatTimeDomainData(timeBuf);
+          let sum = 0;
+          for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
+          const rms = Math.sqrt(sum / timeBuf.length);
+          state.currentRms = rms;
+
+          // Update VU Meter
+          const pct = Math.min(100, Math.round(rms * 380));
+          $('vu-fill').style.width = pct + '%';
+
+          // Append to ring buffer efficiently
+          if (ringLen + timeBuf.length > maxRing) {
+            ring.copyWithin(0, timeBuf.length, ringLen);
+            ringLen -= timeBuf.length;
+          }
+          ring.set(timeBuf, ringLen);
+          ringLen += timeBuf.length;
+
+          if (state.mode === 'morse') {
+            const tone = rms > 0.045;
+            const now = performance.now();
+            const dot = 1200 / 18;
+            if (tone && !state.morseLastTone) {
+              state.morseToneStart = now;
+              if (state.morseSilenceStart > 0 && now - state.morseSilenceStart > dot * 2.2) {
+                if (state.morseBuf) {
+                  state.morseText += MORSE_REV[state.morseBuf] || '?';
+                  state.morseBuf = '';
+                }
+                if (now - state.morseSilenceStart > dot * 5.2 && state.morseText.trim()) {
+                  addMessage({ dir: 'in', type: 'text', text: state.morseText.trim() });
+                  state.morseText = '';
+                }
+              }
+            } else if (!tone && state.morseLastTone) {
+              const dur = now - state.morseToneStart;
+              if (dur > dot * 0.4) state.morseBuf += dur > dot * 2.1 ? '-' : '.';
+              state.morseSilenceStart = now;
+            }
+            state.morseLastTone = tone;
+          } else {
+            if (!state.rxInFrame && rms > 0.04 && ringLen > 2048) {
+              const tail = ring.subarray(ringLen - 2048, ringLen);
+              const mag = goertzel(tail, ctx.sampleRate, state.carrier + 950);
+              if (mag > 0.02) {
+                state.rxInFrame = true;
+                state.rxSilence = 0;
+                updateStatus();
+              }
+            }
+            if (state.rxInFrame) {
+              if (rms < 0.018) state.rxSilence++; else state.rxSilence = 0;
+              if (state.rxSilence > 16) {
+                state.rxInFrame = false;
+                state.rxSilence = 0;
+                const captured = ring.slice(0, ringLen);
+                ringLen = 0;
+                handleDecoded(decodeFsk(captured, ctx.sampleRate));
+                updateStatus();
+              }
+            }
+          }
+        }, 40);
+      } catch (err) {
+        stopListen();
+        const msg = mapMicError(err);
+        showMicBanner(msg);
+        showToast(msg);
+      }
+    }
+
+    function toggleListen() {
+      if (state.isRx) stopListen();
+      else startListen();
+    }
+
+    function handleDecoded(res) {
+      if (!res || !res.ok) {
+        showToast(res?.error || 'Не удалось расшифровать сигнал');
+        return;
+      }
+      addMessage({ dir: 'in', type: res.type, name: res.name, bytes: res.payload });
+      showToast('Сообщение принято!');
+    }
+
+    // ===========================
+    // 7. CHAT UI
+    // ===========================
+    function addMessage({ dir, type, name, text, bytes, mime, wavBlob, time, persist = true }) {
+      const feed = $('chat-feed');
+      const row = document.createElement('div');
+      row.className = `msg-row ${dir}`;
+
+      const b = document.createElement('div');
+      b.className = 'bubble';
+
+      if (type === 'text') {
+        const div = document.createElement('div');
+        div.textContent = text ?? new TextDecoder().decode(bytes || new Uint8Array());
+        b.appendChild(div);
+        if (state.mode === 'morse') {
+          const m = document.createElement('div');
+          m.className = 'morse-preview';
+          m.textContent = textToMorse(div.textContent);
+          b.appendChild(m);
+        }
+      } else if (type === 'image' && bytes) {
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(new Blob([bytes], { type: mime || 'image/jpeg' }));
+        b.appendChild(img);
+        const cap = document.createElement('div');
+        cap.style.fontSize = '12px';
+        cap.textContent = `${name || 'photo.jpg'} • ${formatSize(bytes.length)}`;
+        b.appendChild(cap);
+      } else if (type === 'audio' && bytes) {
+        const aud = document.createElement('audio');
+        aud.controls = true;
+        aud.src = URL.createObjectURL(new Blob([bytes], { type: mime || 'audio/webm' }));
+        b.appendChild(aud);
+        const cap = document.createElement('div');
+        cap.style.fontSize = '12px';
+        cap.textContent = `Голосовое • ${formatSize(bytes.length)}`;
+        b.appendChild(cap);
+      } else if (type === 'file' && bytes) {
+        const url = URL.createObjectURL(new Blob([bytes]));
+        const card = document.createElement('div');
+        card.className = 'file-card';
+        card.innerHTML = `
+          <div class="file-icon">📄</div>
+          <div class="file-meta">
+            <div class="file-name">${name || 'file.bin'}</div>
+            <div class="file-size">${formatSize(bytes.length)}</div>
+          </div>
+          <a href="${url}" download="${name || 'file.bin'}" style="color:#7dd3fc;font-size:12px;font-weight:700;text-decoration:none;">Скачать</a>
+        `;
+        b.appendChild(card);
+      }
+
+      const t = time || nowTime();
+      const footer = document.createElement('div');
+      footer.className = 'bubble-footer';
+      if (wavBlob) {
+        const btn = document.createElement('button');
+        btn.className = 'wav-link';
+        btn.type = 'button';
+        btn.textContent = 'Сохранить WAV';
+        btn.onclick = () => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(wavBlob);
+          a.download = `zvuk-most-${Date.now()}.wav`;
+          a.click();
+        };
+        footer.appendChild(btn);
+      }
+      const tm = document.createElement('span');
+      tm.textContent = t + (dir === 'out' ? ' ✓' : '');
+      footer.appendChild(tm);
+      b.appendChild(footer);
+
+      row.appendChild(b);
+      feed.appendChild(row);
+      feed.scrollTop = feed.scrollHeight;
+
+      if (persist && (!bytes || bytes.length < 48000)) {
+        state.history.push({
+          dir, type, name, text, mime, time: t,
+          b64: bytes && type !== 'text' ? bytesToBase64(bytes) : undefined
+        });
+        saveHistory();
+      }
+    }
+
+    // ===========================
+    // 8. ATTACHMENTS & VOICE
+    // ===========================
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const max = 220;
+          let { width: w, height: h } = img;
+          if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+          else if (h > max) { w = Math.round(w * max / h); h = max; }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          c.toBlob(async (blob) => {
+            if (!blob) return reject(new Error('Ошибка сжатия'));
+            resolve({
+              type: 'image',
+              name: 'photo.jpg',
+              mime: 'image/jpeg',
+              bytes: new Uint8Array(await blob.arrayBuffer()),
+              previewUrl: URL.createObjectURL(blob),
+            });
+          }, 'image/jpeg', 0.55);
+        };
+        img.onerror = () => reject(new Error('Не удалось прочитать фото'));
+        img.src = url;
+      });
+    }
+
+    function renderAttachment() {
+      const bar = $('attachment-bar');
+      const info = $('att-info');
+      const att = state.attachment;
+      if (!att) { bar.classList.remove('show'); info.innerHTML = ''; return; }
+      bar.classList.add('show');
+      if (att.type === 'image') {
+        info.innerHTML = `<img src="${att.previewUrl}"><span><strong>${att.name}</strong> (${formatSize(att.bytes.length)})</span>`;
+      } else {
+        info.innerHTML = `<span>📎 <strong>${att.name}</strong> (${formatSize(att.bytes.length)})</span>`;
+      }
+    }
+
+    $('btn-attach').onclick = () => $('input-attach').click();
+    $('input-attach').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        if (file.type.startsWith('image/')) {
+          state.attachment = await compressImage(file);
+        } else {
+          state.attachment = {
+            type: 'file',
+            name: file.name,
+            bytes: new Uint8Array(await file.arrayBuffer()),
+          };
+        }
+        renderAttachment();
+      } catch (err) {
+        showToast(err.message);
+      }
+      e.target.value = '';
+    };
+    $('btn-remove-att').onclick = () => { state.attachment = null; renderAttachment(); };
+
+    $('btn-voice').onclick = async () => {
+      if (state.isRecording && state.mediaRecorder) {
+        state.mediaRecorder.stop();
+        return;
+      }
+      try {
+        ensureAudioContextFromGesture();
+        const stream = await requestMicrophoneStream();
+        hideMicBanner();
+
+        const mime = getBestAudioMimeType();
+        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        state.voiceChunks = [];
+        rec.ondataavailable = (ev) => { if (ev.data.size) state.voiceChunks.push(ev.data); };
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          state.isRecording = false;
+          $('btn-voice').classList.remove('recording');
+          const outMime = rec.mimeType || mime || 'audio/webm';
+          const blob = new Blob(state.voiceChunks, { type: outMime });
+          state.attachment = {
+            type: 'audio',
+            name: outMime.includes('mp4') ? 'voice.m4a' : 'voice.webm',
+            mime: outMime,
+            bytes: new Uint8Array(await blob.arrayBuffer()),
+          };
+          renderAttachment();
+          showToast('Голосовое готово — нажмите ➤');
+        };
+        rec.start();
+        state.mediaRecorder = rec;
+        state.isRecording = true;
+        $('btn-voice').classList.add('recording');
+        showToast('Запись... нажмите 🎤 ещё раз для остановки');
+      } catch (err) {
+        const msg = mapMicError(err);
+        showMicBanner(msg);
+        showToast(msg);
+      }
+    };
+
+    // ===========================
+    // 9. SEND MESSAGE & TEST
+    // ===========================
+    $('composer').onsubmit = async (e) => {
+      e.preventDefault();
+      if (state.isTx) return showToast('Дождитесь окончания передачи');
+      const text = $('msg-input').value.trim();
+      const att = state.attachment;
+      if (!text && !att) return;
+
+      const type = att ? att.type : 'text';
+      const name = att ? att.name : 'msg.txt';
+      const mime = att ? att.mime : undefined;
+      const bytes = att ? att.bytes : new TextEncoder().encode(text);
+
+      let synth;
+      if (state.mode === 'morse' && type === 'text') {
+        synth = synthMorse(text);
+      } else {
+        synth = synthFsk(buildPacket({ type, name, payload: bytes }));
+      }
+      const wavBlob = pcmToWavBlob(synth.pcm, synth.sampleRate);
+
+      addMessage({ dir: 'out', type, name, text: att ? undefined : text, bytes, mime, wavBlob });
+      state.attachment = null;
+      renderAttachment();
+      $('msg-input').value = '';
+
+      await playPcm(synth.pcm, synth.sampleRate);
+    };
+
+    function runLoopbackTest() {
+      const demoText = 'Привет! Проверка связи прошла успешно 👍';
+      const bytes = new TextEncoder().encode(demoText);
+      const synth = synthFsk(buildPacket({ type: 'text', name: 'demo.txt', payload: bytes }));
+      const wavBlob = pcmToWavBlob(synth.pcm, synth.sampleRate);
+      addMessage({ dir: 'out', type: 'text', text: demoText, bytes, wavBlob });
+      setTimeout(() => handleDecoded(decodeFsk(synth.pcm, synth.sampleRate)), 280);
+    }
+
+    // ===========================
+    // 10. VISUALIZER LOOP
+    // ===========================
+    function startViz() {
+      const canvas = $('viz-canvas');
+      const ctx = canvas.getContext('2d');
+      let t = 0;
+      const draw = () => {
+        if ($('viz-bar').classList.contains('show')) {
+          const w = canvas.width = canvas.clientWidth || 260;
+          const h = canvas.height = canvas.clientHeight || 30;
+          ctx.fillStyle = '#080e1a';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = state.isTx ? '#f59e0b' : '#10b981';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          if (state.analyser) {
+            const arr = new Uint8Array(state.analyser.fftSize);
+            state.analyser.getByteTimeDomainData(arr);
+            for (let i = 0; i < arr.length; i += 4) {
+              const x = (i / arr.length) * w;
+              const y = (arr[i] / 255) * h;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+          } else {
+            t += 0.3;
+            for (let x = 0; x < w; x += 4) {
+              const y = h / 2 + Math.sin(x * 0.08 + t) * (h * 0.32);
+              if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+          }
+          ctx.stroke();
+        }
+        requestAnimationFrame(draw);
+      };
+      requestAnimationFrame(draw);
+    }
+
+    // ===========================
+    // 11. CONTROLS & INIT
+    // ===========================
+    $('btn-listen').onclick = toggleListen;
+    $('btn-retry-mic').onclick = startListen;
+    $('btn-close-banner').onclick = hideMicBanner;
+    $('btn-test').onclick = runLoopbackTest;
+    $('btn-loopback').onclick = () => {
+      $('modal-settings').classList.remove('open');
+      runLoopbackTest();
+    };
+    $('btn-guide').onclick = () => $('modal-guide').classList.add('open');
+    $('btn-settings').onclick = () => $('modal-settings').classList.add('open');
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.onclick = () => $(btn.dataset.close).classList.remove('open');
+    });
+
+    $('mode-fsk').onclick = () => {
+      state.mode = 'fsk';
+      $('mode-fsk').classList.add('active');
+      $('mode-morse').classList.remove('active');
+      updateStatus();
+    };
+    $('mode-morse').onclick = () => {
+      state.mode = 'morse';
+      $('mode-morse').classList.add('active');
+      $('mode-fsk').classList.remove('active');
+      updateStatus();
+    };
+
+    $('cfg-vol').oninput = (e) => {
+      state.volume = Number(e.target.value) / 100;
+      $('vol-val').textContent = e.target.value + '%';
+    };
+
+    $('btn-import-wav').onclick = () => $('input-wav').click();
+    $('input-wav').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $('modal-settings').classList.remove('open');
+      try {
+        const ctx = ensureAudioContextFromGesture();
+        const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+        handleDecoded(decodeFsk(buf.getChannelData(0), buf.sampleRate));
+      } catch (err) {
+        showToast('Не удалось прочитать WAV: ' + err.message);
+      }
+      e.target.value = '';
+    };
+
+    $('btn-clear-chat').onclick = () => {
+      state.history = [];
+      localStorage.removeItem(STORAGE_KEY);
+      $('chat-feed').innerHTML = '<div class="day-divider">Сегодня</div>';
+      $('modal-settings').classList.remove('open');
+      showToast('История чата очищена');
+    };
+
+    if (!loadHistory()) {
+      addMessage({
+        dir: 'in',
+        type: 'text',
+        text: 'Привет! Это ЗВУК-МОСТ. Нажмите «Слушать», чтобы включить микрофон и принимать сообщения звуком, или «Тест», чтобы проверить работу прямо здесь.',
+        persist: false
+      });
+    }
+
+    startViz();
+    updateStatus();
+  </script>
+</body>
+</html>
