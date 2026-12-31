@@ -374,6 +374,7 @@
     }
     .flush-btn.show { display: inline-flex; align-items: center; gap: 4px; }
     .flush-btn:hover { background: var(--accent); color: #fff; }
+    .flush-btn:disabled { opacity: 0.6; cursor: wait; }
 
     /* Chat Feed */
     .chat-feed {
@@ -399,6 +400,19 @@
       padding: 3px 12px;
       border-radius: var(--r-pill);
       margin: 2px 0;
+    }
+
+    .sys-note {
+      align-self: center;
+      max-width: 92%;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 6px 12px;
+      border-radius: var(--r-md);
+      text-align: center;
     }
 
     .msg-row { display: flex; width: 100%; }
@@ -783,7 +797,7 @@
       </div>
       <div class="step">
         <div class="step-num">4</div>
-        <div>Когда сигнал закончится, приложение расшифрует его само. Если вокруг шумно — нажмите кнопку <strong>«⏹ Принять»</strong> вручную.</div>
+        <div>Когда сигнал закончится, приложение расшифрует его само. Если вокруг шумно — нажмите кнопку <strong>«⏹ Принять»</strong> вручную. Если будет ошибка, она отобразится прямо в чате.</div>
       </div>
       <button class="full-btn primary" type="button" data-close="modal-guide">Понятно, закрыть</button>
     </div>
@@ -853,7 +867,16 @@
       el.textContent = text;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    function addSysNote(text) {
+      const feed = document.getElementById('chat-feed');
+      const div = document.createElement('div');
+      div.className = 'sys-note';
+      div.textContent = text;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
     }
 
     function bytesToBase64(bytes) {
@@ -921,9 +944,9 @@
     }
 
     function parsePacket(buf) {
-      if (buf.length < 14) return { error: 'Пакет повреждён' };
+      if (buf.length < 14) return { error: 'Пакет повреждён (слишком короткий)' };
       for (let i = 0; i < 4; i++) {
-        if (buf[i] !== MAGIC[i]) return { error: 'Неизвестный формат пакета' };
+        if (buf[i] !== MAGIC[i]) return { error: 'Неизвестный формат пакета (заголовок не найден)' };
       }
       const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
       let off = 4;
@@ -934,12 +957,12 @@
       off += nameLen;
       const len = view.getUint32(off, false);
       off += 4;
-      if (off + len + 4 > buf.length) return { error: 'Неполные данные' };
+      if (off + len + 4 > buf.length) return { error: 'Неполные данные пакета' };
       const payload = buf.slice(off, off + len);
       off += len;
       const expected = view.getUint32(off, false);
       const actual = crc32(buf.subarray(0, off));
-      if (expected !== actual) return { error: 'Ошибка контрольной суммы CRC32' };
+      if (expected !== actual) return { error: 'Ошибка контрольной суммы CRC32 — шум исказил сигнал' };
       return { ok: true, type, name, payload, crc: actual.toString(16).toUpperCase().padStart(8, '0') };
     }
 
@@ -957,6 +980,7 @@
       rxGetSnapshot: null,
       isRx: false,
       isTx: false,
+      isDecoding: false,
       micError: '',
       currentRms: 0,
       attachment: null,
@@ -1042,17 +1066,29 @@
       const flushBtn = $('btn-flush-rx');
       const modeName = state.mode === 'fsk' ? '4-FSK' : 'Морзе';
 
-      if (state.isTx) {
+      if (state.isDecoding) {
+        dot.className = 'status-dot tx';
+        txt.textContent = 'Обработка сигнала...';
+        vizBar.classList.add('show');
+        flushBtn.classList.add('show');
+        flushBtn.disabled = true;
+        flushBtn.textContent = '⏳ Обработка...';
+        $('viz-label').textContent = 'Декодирование...';
+      } else if (state.isTx) {
         dot.className = 'status-dot tx';
         txt.textContent = `Передача (${modeName})...`;
         vizBar.classList.add('show');
         flushBtn.classList.remove('show');
+        flushBtn.disabled = false;
+        flushBtn.textContent = '⏹ Принять';
         $('viz-label').textContent = 'TX • Звук';
       } else if (state.isRx) {
         dot.className = 'status-dot rx';
         txt.textContent = `Слушаю (${modeName})`;
         vizBar.classList.add('show');
         flushBtn.classList.add('show');
+        flushBtn.disabled = false;
+        flushBtn.textContent = '⏹ Принять';
         $('viz-label').textContent = state.rxInFrame ? 'RX • Приём...' : 'RX • Слушаю';
       } else if (state.micError) {
         dot.className = 'status-dot err';
@@ -1096,13 +1132,15 @@
       return [c - step * 1.5, c - step * 0.5, c + step * 0.5, c + step * 1.5];
     }
 
+    const SYNC_PATTERN = [0, 3, 1, 2, 0, 3, 1, 2];
+
     function synthFsk(packetBytes, sampleRate = 22050) {
       const sps = Math.max(120, Math.floor(sampleRate / state.baud));
       const tones = fskTones();
       const syncFreq = state.carrier + 950;
       const dibits = [];
       for (let i = 0; i < 16; i++) dibits.push(3);
-      dibits.push(0, 3, 1, 2, 0, 3, 1, 2);
+      dibits.push(...SYNC_PATTERN);
 
       const len = packetBytes.length;
       const stream = new Uint8Array(4 + len);
@@ -1199,7 +1237,7 @@
       updateStatus();
     }
 
-    // 6. AUDIO RX & MANUAL STOP/FLUSH
+    // 6. AUDIO RX & IMPROVED DECODER
     function goertzel(samples, sampleRate, freq) {
       const n = samples.length;
       if (!n) return 0;
@@ -1220,32 +1258,82 @@
 
     function decodeFsk(pcm, sampleRate) {
       const sps = Math.max(120, Math.floor(sampleRate / state.baud));
-      const freqs = [state.carrier + 950, ...fskTones()];
+      const syncFreq = state.carrier + 950;
+      const tones = fskTones();
+      const freqs = [syncFreq, ...tones];
       const totalSyms = Math.floor(pcm.length / sps);
-      const dibits = [];
-      let startAt = -1;
+      if (totalSyms < 32) return { error: 'Запись слишком короткая — сигнал не распознан' };
 
+      // 1. Классифицируем каждый символ
+      const symbols = new Int8Array(totalSyms);
+      const syncMags = new Float32Array(totalSyms);
       for (let s = 0; s < totalSyms; s++) {
         const slice = pcm.subarray(s * sps, (s + 1) * sps);
         let best = 0, maxMag = -1;
         for (let f = 0; f < freqs.length; f++) {
           const m = goertzel(slice, sampleRate, freqs[f]);
+          if (f === 0) syncMags[s] = m;
           if (m > maxMag) { maxMag = m; best = f; }
         }
-        if (best === 0 && startAt === -1 && s + 24 < totalSyms) {
-          startAt = s + 24;
-          continue;
-        }
-        if (startAt !== -1 && s >= startAt) dibits.push(Math.max(0, best - 1));
+        symbols[s] = best; // 0 = sync, 1..4 = data dibits 0..3
       }
-      if (dibits.length < 16) return { error: 'Сигнал не распознан' };
+
+      // 2. Ищем реальный паттерн SYNC_PATTERN ([0,3,1,2,0,3,1,2]) после sync-преамбулы
+      let dataStart = -1;
+      for (let i = 0; i <= totalSyms - SYNC_PATTERN.length - 16; i++) {
+        let matches = 0;
+        for (let p = 0; p < SYNC_PATTERN.length; p++) {
+          if (symbols[i + p] - 1 === SYNC_PATTERN[p]) matches++;
+        }
+        if (matches === SYNC_PATTERN.length) {
+          // Проверяем, что перед паттерном действительно была преамбула sync (частота 0)
+          let preSync = 0;
+          const back = Math.max(0, i - 16);
+          for (let j = back; j < i; j++) {
+            if (symbols[j] === 0) preSync++;
+          }
+          if (preSync >= 4) {
+            dataStart = i + SYNC_PATTERN.length;
+            break;
+          }
+        }
+      }
+
+      // Fallback: если из-за шума SYNC_PATTERN чуть сбился, пробуем по концу устойчивой sync-преамбулы
+      if (dataStart === -1) {
+        let run = 0;
+        for (let i = 0; i < totalSyms - 24; i++) {
+          if (symbols[i] === 0 && syncMags[i] > 0.015) {
+            run++;
+            if (run >= 10) {
+              while (i + 1 < totalSyms && symbols[i + 1] === 0) i++;
+              dataStart = i + 1 + SYNC_PATTERN.length;
+              break;
+            }
+          } else {
+            run = 0;
+          }
+        }
+      }
+
+      if (dataStart === -1 || dataStart + 16 >= totalSyms) {
+        return { error: 'Синхросигнал 4-FSK не найден — возможно, слишком тихо или много шума' };
+      }
+
+      const dibits = [];
+      for (let s = dataStart; s < totalSyms; s++) {
+        dibits.push(Math.max(0, symbols[s] - 1));
+      }
+
       const bytes = [];
       for (let i = 0; i + 3 < dibits.length; i += 4) {
         bytes.push((dibits[i] << 6) | (dibits[i + 1] << 4) | (dibits[i + 2] << 2) | dibits[i + 3]);
       }
       if (bytes.length < 4) return { error: 'Повреждён заголовок длины' };
       const len = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
-      if (!len || 4 + len > bytes.length) return { error: 'Пакет принят не полностью' };
+      if (!len || 4 + len > bytes.length) {
+        return { error: `Пакет принят не полностью (ожидалось ${len} Б, получено ${Math.max(0, bytes.length - 4)} Б)` };
+      }
       return parsePacket(new Uint8Array(bytes.slice(4, 4 + len)));
     }
 
@@ -1260,6 +1348,7 @@
       state.analyser = null;
       state.isRx = false;
       state.rxInFrame = false;
+      state.isDecoding = false;
       state.currentRms = 0;
       $('vu-fill').style.width = '0%';
       $('btn-listen').classList.remove('active');
@@ -1268,7 +1357,8 @@
     }
 
     function flushRxManually() {
-      if (!state.isRx || !state.audioCtx) return;
+      if (!state.isRx || !state.audioCtx || state.isDecoding) return;
+
       if (state.mode === 'morse') {
         if (state.morseBuf) {
           state.morseText += MORSE_REV[state.morseBuf] || '?';
@@ -1280,15 +1370,34 @@
           showToast('Сообщение Морзе принято!');
         } else {
           showToast('В буфере Морзе пока пусто');
+          addSysNote('В буфере Морзе нет распознанных символов.');
         }
         updateStatus();
         return;
       }
+
       if (!state.rxGetSnapshot) return;
       const captured = state.rxGetSnapshot();
-      if (!captured.length) return showToast('Буфер пуст — сначала примите звук');
-      handleDecoded(decodeFsk(captured, state.audioCtx.sampleRate));
+      if (!captured.length) {
+        showToast('Буфер пуст — сначала примите звук');
+        addSysNote('Буфер микрофона пуст. Нажмите «Слушать» перед отправкой звука.');
+        return;
+      }
+
+      // Визуально показываем обработку и даём UI обновиться
+      state.isDecoding = true;
       updateStatus();
+      const sr = state.audioCtx.sampleRate;
+      setTimeout(() => {
+        try {
+          handleDecoded(decodeFsk(captured, sr));
+        } catch (err) {
+          handleDecoded({ error: 'Ошибка декодирования: ' + (err?.message || err) });
+        } finally {
+          state.isDecoding = false;
+          updateStatus();
+        }
+      }, 20);
     }
 
     async function startListen() {
@@ -1324,7 +1433,7 @@
         };
 
         state.rxTimer = setInterval(() => {
-          if (!state.analyser) return;
+          if (!state.analyser || state.isDecoding) return;
           analyser.getFloatTimeDomainData(timeBuf);
           let sum = 0;
           for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
@@ -1374,8 +1483,16 @@
               if (rms < 0.018) state.rxSilence++; else state.rxSilence = 0;
               if (state.rxSilence > 16) {
                 const captured = state.rxGetSnapshot();
-                handleDecoded(decodeFsk(captured, ctx.sampleRate));
+                state.isDecoding = true;
                 updateStatus();
+                setTimeout(() => {
+                  try {
+                    handleDecoded(decodeFsk(captured, ctx.sampleRate));
+                  } finally {
+                    state.isDecoding = false;
+                    updateStatus();
+                  }
+                }, 15);
               }
             }
           }
@@ -1394,7 +1511,12 @@
     }
 
     function handleDecoded(res) {
-      if (!res || !res.ok) return showToast(res?.error || 'Не удалось расшифровать сигнал');
+      if (!res || !res.ok) {
+        const errMsg = res?.error || 'Не удалось расшифровать сигнал';
+        showToast(errMsg);
+        addSysNote('⚠ ' + errMsg);
+        return;
+      }
       addMessage({ dir: 'in', type: res.type, name: res.name, bytes: res.payload });
       showToast('Сообщение принято!');
     }
