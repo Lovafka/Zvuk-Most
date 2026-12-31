@@ -1126,21 +1126,20 @@
     }
 
     // 5. AUDIO TX
+    // Надёжный 4-FSK с чётким частотным разделением (1100, 1550, 2000, 2450 Гц)
+    // и пилот-тоном 2950 Гц (0.35 с) для гарантированного захвата старта по воздуху.
     function fskTones() {
-      const step = 220;
-      const c = state.carrier;
-      return [c - step * 1.5, c - step * 0.5, c + step * 0.5, c + step * 1.5];
+      return [1100, 1550, 2000, 2450];
     }
 
+    const SYNC_FREQ = 2950;
+    const FSK_BAUD = 20; // ~50 мс на символ — устойчиво к реверберации и AGC телефона
     const SYNC_PATTERN = [0, 3, 1, 2, 0, 3, 1, 2];
 
     function synthFsk(packetBytes, sampleRate = 22050) {
-      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
+      const sps = Math.max(256, Math.round(sampleRate / FSK_BAUD));
       const tones = fskTones();
-      const syncFreq = state.carrier + 950;
-      const dibits = [];
-      for (let i = 0; i < 16; i++) dibits.push(3);
-      dibits.push(...SYNC_PATTERN);
+      const pilotSamples = Math.round(sampleRate * 0.35);
 
       const len = packetBytes.length;
       const stream = new Uint8Array(4 + len);
@@ -1150,24 +1149,34 @@
       stream[3] = len & 0xff;
       stream.set(packetBytes, 4);
 
+      const dibits = [...SYNC_PATTERN];
       for (let i = 0; i < stream.length; i++) {
         const b = stream[i];
         dibits.push((b >>> 6) & 3, (b >>> 4) & 3, (b >>> 2) & 3, b & 3);
       }
-      for (let i = 0; i < 8; i++) dibits.push(0);
 
-      const total = dibits.length * sps + Math.floor(sampleRate * 0.12);
+      const leadSilence = Math.round(sampleRate * 0.15);
+      const tailSilence = Math.round(sampleRate * 0.25);
+      const total = leadSilence + pilotSamples + dibits.length * sps + tailSilence;
       const pcm = new Float32Array(total);
       let phase = 0;
+      const amp = state.volume * 0.9;
+
+      // Пилот-тон SYNC_FREQ
+      for (let n = 0; n < pilotSamples; n++) {
+        const env = n < 80 ? n / 80 : (n > pilotSamples - 80 ? (pilotSamples - n) / 80 : 1);
+        phase += (2 * Math.PI * SYNC_FREQ) / sampleRate;
+        pcm[leadSilence + n] = Math.sin(phase) * env * amp;
+      }
+
+      // 4-FSK символы
       for (let s = 0; s < dibits.length; s++) {
-        const freq = s < 16 ? syncFreq : tones[dibits[s]];
-        const base = s * sps;
+        const freq = tones[dibits[s]];
+        const base = leadSilence + pilotSamples + s * sps;
         for (let n = 0; n < sps; n++) {
-          let env = 1;
-          if (n < 12) env = n / 12;
-          else if (n > sps - 12) env = (sps - n) / 12;
+          const env = n < 40 ? n / 40 : (n > sps - 40 ? (sps - n) / 40 : 1);
           phase += (2 * Math.PI * freq) / sampleRate;
-          pcm[base + n] = Math.sin(phase) * env * state.volume * 0.85;
+          pcm[base + n] = Math.sin(phase) * env * amp;
         }
       }
       return { pcm, sampleRate, duration: total / sampleRate };
@@ -1256,98 +1265,110 @@
       return Math.sqrt(re * re + im * im) / n;
     }
 
-    function decodeFskAtOffset(pcm, sampleRate, sps, offset) {
-      const syncFreq = state.carrier + 950;
-      const freqs = [syncFreq, ...fskTones()];
-      const usable = pcm.length - offset;
-      const totalSyms = Math.floor(usable / sps);
-      if (totalSyms < 32) return { error: 'Запись слишком короткая — сигнал не распознан' };
+    function decodeFsk(pcm, sampleRate) {
+      const sps = Math.max(256, Math.round(sampleRate / FSK_BAUD));
+      const win = Math.max(256, Math.round(sampleRate * 0.05));
+      const step = Math.max(128, Math.round(sampleRate * 0.025));
 
-      const symbols = new Int8Array(totalSyms);
-      const syncMags = new Float32Array(totalSyms);
-      for (let s = 0; s < totalSyms; s++) {
-        const start = offset + s * sps;
-        const slice = pcm.subarray(start, start + sps);
-        let best = 0, maxMag = -1;
-        for (let f = 0; f < freqs.length; f++) {
-          const m = goertzel(slice, sampleRate, freqs[f]);
-          if (f === 0) syncMags[s] = m;
-          if (m > maxMag) { maxMag = m; best = f; }
-        }
-        symbols[s] = best; // 0 = sync, 1..4 = data dibits 0..3
-      }
+      // 1. Ищем конец пилот-тона SYNC_FREQ скользящим окном
+      const pilotStarts = [];
+      let inPilot = false;
+      let pilotStart = 0;
+      let pilotPeak = 0;
 
-      // 1. Строгий поиск SYNC_PATTERN ([0,3,1,2,0,3,1,2]) после sync-преамбулы
-      let dataStart = -1;
-      for (let i = 0; i <= totalSyms - SYNC_PATTERN.length - 16; i++) {
-        let matches = 0;
-        for (let p = 0; p < SYNC_PATTERN.length; p++) {
-          if (symbols[i + p] - 1 === SYNC_PATTERN[p]) matches++;
-        }
-        if (matches === SYNC_PATTERN.length) {
-          let preSync = 0;
-          const back = Math.max(0, i - 16);
-          for (let j = back; j < i; j++) {
-            if (symbols[j] === 0) preSync++;
+      for (let i = 0; i + win <= pcm.length; i += step) {
+        const slice = pcm.subarray(i, i + win);
+        const mSync = goertzel(slice, sampleRate, SYNC_FREQ);
+        const tones = fskTones();
+        const mToneMax = Math.max(
+          goertzel(slice, sampleRate, tones[0]),
+          goertzel(slice, sampleRate, tones[1]),
+          goertzel(slice, sampleRate, tones[2]),
+          goertzel(slice, sampleRate, tones[3])
+        );
+        const isSync = mSync > 0.008 && mSync > mToneMax * 1.15;
+        if (isSync) {
+          if (!inPilot) { inPilot = true; pilotStart = i; pilotPeak = mSync; }
+          else if (mSync > pilotPeak) pilotPeak = mSync;
+        } else if (inPilot) {
+          if (i - pilotStart >= sampleRate * 0.14) {
+            pilotStarts.push(i);
           }
-          if (preSync >= 4) {
-            dataStart = i + SYNC_PATTERN.length;
-            break;
-          }
+          inPilot = false;
+          pilotPeak = 0;
         }
       }
 
-      // 2. Запасной поиск по концу устойчивой sync-преамбулы
-      if (dataStart === -1) {
-        let run = 0;
-        for (let i = 0; i < totalSyms - 24; i++) {
-          if (symbols[i] === 0 && syncMags[i] > 0.015) {
-            run++;
-            if (run >= 10) {
-              while (i + 1 < totalSyms && symbols[i + 1] === 0) i++;
-              dataStart = i + 1 + SYNC_PATTERN.length;
+      // Если пилот-тон дошёл до самого конца записи — берём его максимум как запасной вариант
+      if (!pilotStarts.length) {
+        let bestIdx = -1, bestVal = 0;
+        for (let i = 0; i + win <= pcm.length; i += step) {
+          const m = goertzel(pcm.subarray(i, i + win), sampleRate, SYNC_FREQ);
+          if (m > bestVal) { bestVal = m; bestIdx = i; }
+        }
+        if (bestIdx >= 0 && bestVal > 0.004) {
+          pilotStarts.push(bestIdx + Math.round(sampleRate * 0.25));
+        }
+      }
+
+      if (!pilotStarts.length) {
+        return { error: 'Пилот-тон 4-FSK не найден — поднесите динамик ближе или увеличьте громкость' };
+      }
+
+      const tones = fskTones();
+      let bestErr = null;
+
+      // 2. Пробуем каждый найденный старт с микросдвигом по фазе
+      for (const pEnd of pilotStarts) {
+        for (let jitter = -Math.round(sps * 0.4); jitter <= Math.round(sps * 0.4); jitter += Math.round(sps * 0.2)) {
+          const base = pEnd + jitter;
+          if (base < 0 || base + sps * 20 > pcm.length) continue;
+
+          const totalSyms = Math.floor((pcm.length - base) / sps);
+          const dibits = new Uint8Array(totalSyms);
+          for (let s = 0; s < totalSyms; s++) {
+            const st = base + s * sps;
+            const slice = pcm.subarray(st, st + sps);
+            let best = 0, maxMag = -1;
+            for (let f = 0; f < 4; f++) {
+              const m = goertzel(slice, sampleRate, tones[f]);
+              if (m > maxMag) { maxMag = m; best = f; }
+            }
+            dibits[s] = best;
+          }
+
+          // Ищем SYNC_PATTERN в первых 12 символах после пилота
+          let dataOff = SYNC_PATTERN.length;
+          for (let k = 0; k <= Math.min(6, totalSyms - SYNC_PATTERN.length - 12); k++) {
+            let eq = 0;
+            for (let p = 0; p < SYNC_PATTERN.length; p++) {
+              if (dibits[k + p] === SYNC_PATTERN[p]) eq++;
+            }
+            if (eq >= SYNC_PATTERN.length - 1) {
+              dataOff = k + SYNC_PATTERN.length;
               break;
             }
-          } else {
-            run = 0;
           }
+
+          const bytes = [];
+          for (let i = dataOff; i + 3 < totalSyms; i += 4) {
+            bytes.push((dibits[i] << 6) | (dibits[i + 1] << 4) | (dibits[i + 2] << 2) | dibits[i + 3]);
+          }
+          if (bytes.length < 4) continue;
+
+          const len = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+          if (!len || len > 200000) continue;
+          if (4 + len > bytes.length) {
+            if (!bestErr) bestErr = `Пакет принят не полностью (ожидалось ${len} Б, получено ${bytes.length - 4} Б)`;
+            continue;
+          }
+          const parsed = parsePacket(new Uint8Array(bytes.slice(4, 4 + len)));
+          if (parsed && parsed.ok) return parsed;
+          if (!bestErr && parsed?.error) bestErr = parsed.error;
         }
       }
 
-      if (dataStart === -1 || dataStart + 16 >= totalSyms) {
-        return { error: 'Синхросигнал 4-FSK не найден — возможно, слишком тихо или много шума' };
-      }
-
-      const dibits = [];
-      for (let s = dataStart; s < totalSyms; s++) {
-        dibits.push(Math.max(0, symbols[s] - 1));
-      }
-
-      const bytes = [];
-      for (let i = 0; i + 3 < dibits.length; i += 4) {
-        bytes.push((dibits[i] << 6) | (dibits[i + 1] << 4) | (dibits[i + 2] << 2) | dibits[i + 3]);
-      }
-      if (bytes.length < 4) return { error: 'Повреждён заголовок длины' };
-      const len = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
-      if (!len || 4 + len > bytes.length) {
-        return { error: `Пакет принят не полностью (ожидалось ${len} Б, получено ${Math.max(0, bytes.length - 4)} Б)` };
-      }
-      return parsePacket(new Uint8Array(bytes.slice(4, 4 + len)));
-    }
-
-    function decodeFsk(pcm, sampleRate) {
-      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
-      // Перебираем смещение фазы внутри символа (0, 1/8, 2/8, ... 7/8 от sps),
-      // чтобы точно попасть в границу символа при приёме по воздуху
-      const steps = 8;
-      let firstRes = null;
-      for (let k = 0; k < steps; k++) {
-        const offset = Math.floor((k * sps) / steps);
-        const res = decodeFskAtOffset(pcm, sampleRate, sps, offset);
-        if (res && res.ok) return res;
-        if (!firstRes) firstRes = res;
-      }
-      return firstRes || { error: 'Сигнал не распознан' };
+      return { error: bestErr || 'Синхросигнал 4-FSK не найден — попробуйте ещё раз в тишине' };
     }
 
     function stopListen() {
@@ -1486,7 +1507,7 @@
           } else {
             if (!state.rxInFrame && rms > 0.04 && ringLen > 2048) {
               const tail = ring.subarray(ringLen - 2048, ringLen);
-              if (goertzel(tail, ctx.sampleRate, state.carrier + 950) > 0.02) {
+              if (goertzel(tail, ctx.sampleRate, SYNC_FREQ) > 0.012) {
                 state.rxInFrame = true;
                 state.rxSilence = 0;
                 updateStatus();
