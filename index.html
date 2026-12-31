@@ -1237,7 +1237,7 @@
       updateStatus();
     }
 
-    // 6. AUDIO RX & IMPROVED DECODER
+    // 6. AUDIO RX & PHASE-SWEEP DECODER
     function goertzel(samples, sampleRate, freq) {
       const n = samples.length;
       if (!n) return 0;
@@ -1256,19 +1256,18 @@
       return Math.sqrt(re * re + im * im) / n;
     }
 
-    function decodeFsk(pcm, sampleRate) {
-      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
+    function decodeFskAtOffset(pcm, sampleRate, sps, offset) {
       const syncFreq = state.carrier + 950;
-      const tones = fskTones();
-      const freqs = [syncFreq, ...tones];
-      const totalSyms = Math.floor(pcm.length / sps);
+      const freqs = [syncFreq, ...fskTones()];
+      const usable = pcm.length - offset;
+      const totalSyms = Math.floor(usable / sps);
       if (totalSyms < 32) return { error: 'Запись слишком короткая — сигнал не распознан' };
 
-      // 1. Классифицируем каждый символ
       const symbols = new Int8Array(totalSyms);
       const syncMags = new Float32Array(totalSyms);
       for (let s = 0; s < totalSyms; s++) {
-        const slice = pcm.subarray(s * sps, (s + 1) * sps);
+        const start = offset + s * sps;
+        const slice = pcm.subarray(start, start + sps);
         let best = 0, maxMag = -1;
         for (let f = 0; f < freqs.length; f++) {
           const m = goertzel(slice, sampleRate, freqs[f]);
@@ -1278,7 +1277,7 @@
         symbols[s] = best; // 0 = sync, 1..4 = data dibits 0..3
       }
 
-      // 2. Ищем реальный паттерн SYNC_PATTERN ([0,3,1,2,0,3,1,2]) после sync-преамбулы
+      // 1. Строгий поиск SYNC_PATTERN ([0,3,1,2,0,3,1,2]) после sync-преамбулы
       let dataStart = -1;
       for (let i = 0; i <= totalSyms - SYNC_PATTERN.length - 16; i++) {
         let matches = 0;
@@ -1286,7 +1285,6 @@
           if (symbols[i + p] - 1 === SYNC_PATTERN[p]) matches++;
         }
         if (matches === SYNC_PATTERN.length) {
-          // Проверяем, что перед паттерном действительно была преамбула sync (частота 0)
           let preSync = 0;
           const back = Math.max(0, i - 16);
           for (let j = back; j < i; j++) {
@@ -1299,7 +1297,7 @@
         }
       }
 
-      // Fallback: если из-за шума SYNC_PATTERN чуть сбился, пробуем по концу устойчивой sync-преамбулы
+      // 2. Запасной поиск по концу устойчивой sync-преамбулы
       if (dataStart === -1) {
         let run = 0;
         for (let i = 0; i < totalSyms - 24; i++) {
@@ -1335,6 +1333,21 @@
         return { error: `Пакет принят не полностью (ожидалось ${len} Б, получено ${Math.max(0, bytes.length - 4)} Б)` };
       }
       return parsePacket(new Uint8Array(bytes.slice(4, 4 + len)));
+    }
+
+    function decodeFsk(pcm, sampleRate) {
+      const sps = Math.max(120, Math.floor(sampleRate / state.baud));
+      // Перебираем смещение фазы внутри символа (0, 1/8, 2/8, ... 7/8 от sps),
+      // чтобы точно попасть в границу символа при приёме по воздуху
+      const steps = 8;
+      let firstRes = null;
+      for (let k = 0; k < steps; k++) {
+        const offset = Math.floor((k * sps) / steps);
+        const res = decodeFskAtOffset(pcm, sampleRate, sps, offset);
+        if (res && res.ok) return res;
+        if (!firstRes) firstRes = res;
+      }
+      return firstRes || { error: 'Сигнал не распознан' };
     }
 
     function stopListen() {
@@ -1384,7 +1397,6 @@
         return;
       }
 
-      // Визуально показываем обработку и даём UI обновиться
       state.isDecoding = true;
       updateStatus();
       const sr = state.audioCtx.sampleRate;
@@ -1420,7 +1432,8 @@
         showToast('Микрофон активен! Нажмите «⏹ Принять» для ручной остановки.');
 
         const timeBuf = new Float32Array(analyser.fftSize);
-        const maxRing = ctx.sampleRate * 12;
+        // Увеличенный кольцевой буфер: 30 секунд вместо 12
+        const maxRing = ctx.sampleRate * 30;
         const ring = new Float32Array(maxRing);
         let ringLen = 0;
 
@@ -1481,7 +1494,7 @@
             }
             if (state.rxInFrame) {
               if (rms < 0.018) state.rxSilence++; else state.rxSilence = 0;
-              if (state.rxSilence > 16) {
+              if (state.rxSilence > 22) { // ~0.88с тишины, меньше ложных обрывов
                 const captured = state.rxGetSnapshot();
                 state.isDecoding = true;
                 updateStatus();
