@@ -5,24 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ЗВУК-МОСТ" />
+  <meta name="theme-color" content="#121212" />
   <title>ЗВУК-МОСТ — Мессенджер</title>
+  <link id="apple-icon" rel="apple-touch-icon" sizes="512x512" />
+  <link id="fav-icon" rel="icon" type="image/png" sizes="512x512" />
+  <script>
+    (function generateAppIcon() {
+      try {
+        const size = 512;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+
+        // 1. Фон: тёмный графитовый градиент
+        const bg = ctx.createRadialGradient(size / 2, size * 0.35, 20, size / 2, size / 2, size * 0.72);
+        bg.addColorStop(0, '#241a14');
+        bg.addColorStop(0.55, '#151515');
+        bg.addColorStop(1, '#0d0d0d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+
+        // 2. Внешнее оранжевое кольцо
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 85, 0, 0.28)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, 198, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Звуковые волны
+        ctx.save();
+        ctx.lineCap = 'round';
+        const drawWave = (radius, alpha, width) => {
+          ctx.strokeStyle = `rgba(255, 85, 0, ${alpha})`;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, radius, Math.PI * 0.76, Math.PI * 1.24);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, radius, -Math.PI * 0.24, Math.PI * 0.24);
+          ctx.stroke();
+        };
+        drawWave(112, 0.95, 16);
+        drawWave(152, 0.55, 12);
+        ctx.restore();
+
+        // 4. Центральный круг с градиентом
+        const badge = ctx.createLinearGradient(size / 2 - 70, size / 2 - 70, size / 2 + 70, size / 2 + 70);
+        badge.addColorStop(0, '#FF7722');
+        badge.addColorStop(1, '#CC3300');
+        ctx.save();
+        ctx.fillStyle = badge;
+        ctx.shadowColor = 'rgba(255, 85, 0, 0.45)';
+        ctx.shadowBlur = 28;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, 74, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 5. Монограмма «ЗМ»
+        ctx.save();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ЗМ', size / 2, size / 2 + 4);
+        ctx.restore();
+
+        const dataUrl = c.toDataURL('image/png');
+        document.getElementById('apple-icon').href = dataUrl;
+        document.getElementById('fav-icon').href = dataUrl;
+      } catch (_) {}
+    })();
+  </script>
   <style>
     :root {
       --bg: #121212;
-      --surface: #1a1a1a;
-      --surface-2: #151515;
-      --surface-hover: #222222;
+      --surface: #1e1e1e;
+      --surface-2: #161616;
       --header: #181818;
       --border: #2a2a2a;
       --text: #f3f4f6;
       --muted: #9ca3af;
       --accent: #FF5500;
-      --accent-dark: #e04b00;
+      --accent-hover: #ff6e24;
       --accent-soft: rgba(255, 85, 0, 0.16);
-      --bubble-out: #2b1d16;
-      --bubble-out-border: rgba(255, 85, 0, 0.35);
-      --bubble-in: #1e1e1e;
-      --bubble-in-border: #2c2c2c;
+      --bubble-out: #cc4400;
+      --bubble-in: #222222;
       --ok: #10b981;
       --warn: #f59e0b;
       --danger: #ef4444;
@@ -66,10 +138,9 @@
       border-right: 1px solid var(--border);
       position: relative;
       overflow: hidden;
-      overflow-x: hidden;
     }
 
-    /* Header — compact & safe for 375px iPhone */
+    /* Header */
     .header {
       display: flex;
       align-items: center;
@@ -95,19 +166,16 @@
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #FF5500, #ff7a33);
+      background: linear-gradient(135deg, #FF7722, #CC3300);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 16px;
       flex-shrink: 0;
-      box-shadow: 0 2px 12px rgba(255, 85, 0, 0.35);
+      box-shadow: 0 2px 10px rgba(255, 85, 0, 0.35);
     }
 
-    .brand-info {
-      min-width: 0;
-      flex: 1 1 auto;
-    }
+    .brand-info { min-width: 0; flex: 1 1 auto; }
 
     .brand-title {
       font-weight: 700;
@@ -138,9 +206,8 @@
       display: inline-block;
       flex-shrink: 0;
     }
-
     .status-dot.rx { background: var(--ok); animation: pulse 1.2s infinite; }
-    .status-dot.tx { background: var(--warn); animation: pulse 0.9s infinite; }
+    .status-dot.tx { background: var(--accent); animation: pulse 0.9s infinite; }
     .status-dot.err { background: var(--danger); }
 
     @keyframes pulse {
@@ -151,7 +218,7 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       flex-shrink: 0;
     }
 
@@ -167,26 +234,24 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       min-width: 40px;
-      min-height: 40px;
+      min-height: 38px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      padding: 0 12px;
+      padding: 0 11px;
       border-radius: var(--r-pill);
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      transition: 0.15s;
       white-space: nowrap;
       flex-shrink: 0;
     }
-
-    .btn-pill:hover { background: var(--surface-hover); }
-    .btn-pill:active { transform: scale(0.97); }
+    .btn-pill:hover { background: #292929; }
     .btn-pill.active {
-      background: rgba(16, 185, 129, 0.16);
+      background: rgba(16, 185, 129, 0.18);
       border-color: var(--ok);
       color: #6ee7b7;
     }
@@ -196,7 +261,7 @@
       height: 38px;
       min-width: 38px;
       min-height: 38px;
-      border-radius: var(--r-pill);
+      border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
@@ -204,17 +269,14 @@
       align-items: center;
       justify-content: center;
       font-size: 15px;
-      font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      transition: 0.15s;
       flex-shrink: 0;
       padding: 0;
     }
+    .icon-btn:hover { background: #292929; }
 
-    .icon-btn:hover { background: var(--surface-hover); }
-    .icon-btn:active { transform: scale(0.95); }
-
-    /* Compact Mic Error / HTTPS Banner — wraps cleanly on 375px */
+    /* Mic Error Banner */
     .mic-banner {
       display: none;
       flex-wrap: wrap;
@@ -222,94 +284,69 @@
       justify-content: space-between;
       gap: 8px;
       padding: 9px 10px;
-      background: rgba(239, 68, 68, 0.12);
-      border-bottom: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.14);
+      border-bottom: 1px solid rgba(239, 68, 68, 0.4);
       color: #fecaca;
       font-size: 12px;
       line-height: 1.35;
       flex-shrink: 0;
       width: 100%;
-      min-width: 0;
     }
-
     .mic-banner.show { display: flex; }
-
-    #mic-banner-text {
-      flex: 1 1 200px;
-      min-width: 0;
-      word-break: break-word;
-    }
-
-    .mic-banner-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-      margin-left: auto;
-    }
+    #mic-banner-text { flex: 1 1 200px; min-width: 0; word-break: break-word; }
+    .mic-banner-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
 
     .retry-btn {
-      border: 1px solid rgba(254, 202, 202, 0.45);
-      background: rgba(239, 68, 68, 0.24);
+      border: 1px solid rgba(254, 202, 202, 0.5);
+      background: rgba(239, 68, 68, 0.28);
       color: #fff;
-      min-height: 36px;
-      padding: 6px 12px;
+      min-height: 34px;
+      padding: 5px 10px;
       border-radius: var(--r-sm);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.15s ease, transform 0.1s ease;
     }
+    .retry-btn:hover { background: rgba(239, 68, 68, 0.45); }
 
-    .retry-btn:hover { background: rgba(239, 68, 68, 0.38); }
-    .retry-btn:active { transform: scale(0.97); }
-
-    /* Compact Audio Visualizer + VU Meter Bar */
+    /* Visualizer & Manual Stop Bar */
     .viz-bar {
       display: none;
       align-items: center;
       gap: 8px;
       padding: 6px 10px;
-      background: var(--bg);
+      background: #141414;
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
       width: 100%;
       min-width: 0;
     }
-
     .viz-bar.show { display: flex; }
 
     #viz-canvas {
       flex: 1 1 auto;
       min-width: 0;
-      height: 24px;
-      border-radius: var(--r-sm);
+      height: 26px;
+      border-radius: 6px;
       background: #0d0d0d;
-      border: 1px solid var(--border);
+      border: 1px solid #242424;
       display: block;
     }
 
-    .vu-wrap {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-
+    .vu-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .vu-track {
-      width: 46px;
+      width: 44px;
       height: 7px;
       border-radius: var(--r-pill);
-      background: var(--surface);
+      background: #242424;
       overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid #333;
     }
-
     .vu-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, var(--ok), var(--warn), var(--danger));
+      background: linear-gradient(90deg, #10b981, #FF5500, #ef4444);
       transition: width 0.06s linear;
     }
 
@@ -319,8 +356,24 @@
       color: var(--accent);
       white-space: nowrap;
       flex-shrink: 0;
-      text-align: right;
     }
+
+    .flush-btn {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: #ff9c6e;
+      min-height: 28px;
+      padding: 2px 9px;
+      border-radius: var(--r-sm);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: none;
+    }
+    .flush-btn.show { display: inline-flex; align-items: center; gap: 4px; }
+    .flush-btn:hover { background: var(--accent); color: #fff; }
 
     /* Chat Feed */
     .chat-feed {
@@ -340,11 +393,10 @@
     .day-divider {
       align-self: center;
       font-size: 11.5px;
-      font-weight: 500;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 4px 12px;
+      padding: 3px 12px;
       border-radius: var(--r-pill);
       margin: 2px 0;
     }
@@ -358,69 +410,44 @@
       padding: 9px 12px;
       border-radius: var(--r-lg);
       font-size: 14.5px;
-      line-height: 1.42;
+      line-height: 1.4;
       position: relative;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
       word-break: break-word;
     }
-
-    .msg-row.out .bubble {
-      background: var(--bubble-out);
-      border: 1px solid var(--bubble-out-border);
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg-row.in .bubble {
-      background: var(--bubble-in);
-      border: 1px solid var(--bubble-in-border);
-      border-bottom-left-radius: 4px;
-    }
+    .msg-row.out .bubble { background: var(--bubble-out); border-bottom-right-radius: 4px; color: #fff; }
+    .msg-row.in .bubble { background: var(--bubble-in); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 
     .bubble img {
       max-width: 100%;
       max-height: 240px;
-      border-radius: var(--r-md);
+      border-radius: 10px;
       display: block;
       margin-bottom: 6px;
     }
-
-    .bubble audio {
-      width: 220px;
-      max-width: 100%;
-      height: 36px;
-      margin-bottom: 4px;
-    }
+    .bubble audio { width: 220px; max-width: 100%; height: 36px; margin-bottom: 4px; }
 
     .file-card {
       display: flex;
       align-items: center;
       gap: 10px;
       background: rgba(0, 0, 0, 0.28);
-      border: 1px solid var(--border);
       padding: 8px 10px;
-      border-radius: var(--r-md);
+      border-radius: 10px;
       margin-bottom: 4px;
     }
-
     .file-icon { font-size: 22px; }
     .file-meta { min-width: 0; flex: 1; }
-    .file-name {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .file-size { font-size: 11px; color: var(--muted); }
+    .file-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-size { font-size: 11px; color: #d1d5db; }
 
     .morse-preview {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
-      color: #fdba74;
+      color: #fde68a;
       background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 85, 0, 0.2);
-      padding: 5px 8px;
-      border-radius: var(--r-sm);
+      padding: 4px 8px;
+      border-radius: 6px;
       margin-top: 6px;
     }
 
@@ -429,23 +456,22 @@
       align-items: center;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 5px;
+      margin-top: 4px;
       font-size: 11px;
-      color: var(--muted);
+      color: rgba(255, 255, 255, 0.72);
     }
 
     .wav-link {
       background: none;
       border: none;
-      color: var(--accent);
+      color: #ffd0b5;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       padding: 0;
       text-decoration: underline;
     }
-
-    .wav-link:hover { color: #ff8547; }
+    .wav-link:hover { color: #fff; }
 
     /* Attachment Preview Bar */
     .attachment-bar {
@@ -459,7 +485,6 @@
       font-size: 13px;
       flex-shrink: 0;
     }
-
     .attachment-bar.show { display: flex; }
 
     .att-info {
@@ -471,22 +496,20 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
     .attachment-bar img {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       object-fit: cover;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--border);
+      border-radius: 6px;
       flex-shrink: 0;
     }
 
-    /* Composer — flex-shrink: 0 so iOS keyboard pushes cleanly */
+    /* Composer */
     .composer {
       display: flex;
       align-items: flex-end;
       gap: 6px;
-      padding: 8px 10px;
+      padding: 8px;
       background: var(--header);
       border-top: 1px solid var(--border);
       flex-shrink: 0;
@@ -499,23 +522,20 @@
       height: 40px;
       min-width: 40px;
       min-height: 40px;
-      border-radius: var(--r-pill);
+      border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       font-size: 17px;
-      font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      transition: 0.15s;
       padding: 0;
     }
-
-    .composer-btn:hover { background: var(--surface-hover); }
-    .composer-btn:active { transform: scale(0.95); }
+    .composer-btn:hover { background: #292929; }
     .composer-btn.recording {
       background: var(--danger);
       border-color: var(--danger);
@@ -527,10 +547,7 @@
       border-color: var(--accent);
       color: #fff;
     }
-    .composer-btn.send:hover {
-      background: var(--accent-dark);
-      border-color: var(--accent-dark);
-    }
+    .composer-btn.send:hover { background: var(--accent-hover); }
 
     #msg-input {
       flex: 1 1 auto;
@@ -539,7 +556,7 @@
       background: var(--bg);
       color: var(--text);
       border-radius: 20px;
-      padding: 9px 14px;
+      padding: 9px 13px;
       font-size: 16px;
       line-height: 1.3;
       font-family: inherit;
@@ -547,12 +564,10 @@
       max-height: 104px;
       min-height: 40px;
       outline: none;
-      transition: border-color 0.15s ease;
     }
-
     #msg-input:focus { border-color: var(--accent); }
 
-    /* Modals — scrollable inside 85dvh for compact iPhones */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -565,7 +580,6 @@
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
     }
-
     .modal-backdrop.open { display: flex; }
 
     .modal {
@@ -576,25 +590,19 @@
       -webkit-overflow-scrolling: touch;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--r-lg);
+      border-radius: 18px;
       padding: 16px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
 
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .modal-title { font-size: 17px; font-weight: 700; margin: 0; }
 
     .step {
       display: flex;
       gap: 11px;
-      padding: 10px 12px;
-      background: var(--bg);
+      padding: 9px 11px;
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: var(--r-md);
       margin-bottom: 8px;
@@ -605,7 +613,7 @@
     .step-num {
       width: 24px;
       height: 24px;
-      border-radius: var(--r-pill);
+      border-radius: 50%;
       background: var(--accent);
       color: #fff;
       font-weight: 700;
@@ -617,27 +625,10 @@
     }
 
     .setting-group { margin-bottom: 14px; }
+    .setting-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 7px; }
+    #cfg-vol { accent-color: var(--accent); }
 
-    .setting-label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 7px;
-    }
-
-    #cfg-vol {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .mode-switch {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .mode-btn {
       padding: 10px;
       border-radius: var(--r-md);
@@ -648,15 +639,11 @@
       font-weight: 600;
       cursor: pointer;
       text-align: center;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
     }
-
-    .mode-btn:hover { background: var(--surface-hover); }
-    .mode-btn:active { transform: scale(0.98); }
     .mode-btn.active {
       border-color: var(--accent);
       background: var(--accent-soft);
-      color: #ff8547;
+      color: #ff9c6e;
     }
 
     .full-btn {
@@ -674,73 +661,46 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
-
-    .full-btn:hover { background: var(--surface-hover); }
-    .full-btn:active { transform: scale(0.98); }
-
-    .full-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .full-btn.primary:hover {
-      background: var(--accent-dark);
-      border-color: var(--accent-dark);
-    }
-
-    .full-btn.danger {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    .full-btn.danger:hover {
-      background: rgba(239, 68, 68, 0.14);
-    }
+    .full-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .full-btn.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .full-btn:hover { filter: brightness(1.08); }
 
     /* Toast */
     .toast {
       position: fixed;
-      top: calc(env(safe-area-inset-top) + 64px);
+      top: 64px;
       left: 50%;
       transform: translateX(-50%) translateY(-6px);
-      background: var(--surface);
+      background: var(--header);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 8px 16px;
+      padding: 8px 15px;
       border-radius: var(--r-pill);
       font-size: 12.5px;
       font-weight: 500;
       z-index: 60;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.2s, transform 0.2s;
       max-width: 92%;
       text-align: center;
     }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     @media (max-width: 400px) {
       .avatar { width: 32px; height: 32px; font-size: 15px; }
       .brand-title { font-size: 13px; }
       .btn-pill { padding: 0 9px; font-size: 12px; min-height: 36px; min-width: 36px; }
       .icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; font-size: 14px; }
-      .btn-pill .hide-sm { display: none; }
-      .vu-track { width: 38px; }
+      .vu-track { width: 34px; }
       .bubble { max-width: 88%; font-size: 14px; }
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <!-- Top Header -->
     <header class="header">
       <div class="brand">
         <div class="avatar">🔊</div>
@@ -764,51 +724,45 @@
       </div>
     </header>
 
-    <!-- Mic Error / HTTPS Hint Banner -->
     <div id="mic-banner" class="mic-banner">
       <div id="mic-banner-text"></div>
       <div class="mic-banner-actions">
-        <button id="btn-retry-mic" class="retry-btn" type="button">Повторить запрос микрофона</button>
-        <button id="btn-close-banner" class="icon-btn" type="button" style="width:28px;height:28px;font-size:12px;">✕</button>
+        <button id="btn-retry-mic" class="retry-btn" type="button">Повторить запрос</button>
+        <button id="btn-close-banner" class="icon-btn" type="button" style="width:28px;height:28px;min-width:28px;min-height:28px;font-size:12px;">✕</button>
       </div>
     </div>
 
-    <!-- Compact Audio Visualizer + VU Meter -->
     <div id="viz-bar" class="viz-bar">
       <canvas id="viz-canvas"></canvas>
       <div class="vu-wrap" title="Уровень сигнала микрофона">
         <div class="vu-track"><div id="vu-fill" class="vu-fill"></div></div>
       </div>
       <div id="viz-label" class="viz-label">Ожидание</div>
+      <button id="btn-flush-rx" class="flush-btn" type="button" title="Остановить запись кадра и расшифровать вручную">
+        ⏹ Принять
+      </button>
     </div>
 
-    <!-- Chat Feed -->
     <main id="chat-feed" class="chat-feed">
       <div class="day-divider">Сегодня</div>
     </main>
 
-    <!-- Attachment Preview -->
     <div id="attachment-bar" class="attachment-bar">
       <div id="att-info" class="att-info"></div>
-      <button id="btn-remove-att" class="icon-btn" type="button" style="width:30px;height:30px;font-size:13px;" title="Убрать">✕</button>
+      <button id="btn-remove-att" class="icon-btn" type="button" style="width:30px;height:30px;min-width:30px;min-height:30px;font-size:13px;" title="Убрать">✕</button>
     </div>
 
-    <!-- Bottom Composer -->
     <form id="composer" class="composer">
       <button id="btn-attach" class="composer-btn" type="button" title="Прикрепить фото или файл">📎</button>
       <input id="input-attach" type="file" accept="image/*,*/*" hidden />
-
       <textarea id="msg-input" rows="1" placeholder="Сообщение..."></textarea>
-
       <button id="btn-voice" class="composer-btn" type="button" title="Записать голосовое сообщение">🎤</button>
       <button id="btn-send" class="composer-btn send" type="submit" title="Отправить через звук">➤</button>
     </form>
   </div>
 
-  <!-- Toast Notification -->
   <div id="toast" class="toast"></div>
 
-  <!-- Guide Modal (?) -->
   <div id="modal-guide" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -817,11 +771,11 @@
       </div>
       <div class="step">
         <div class="step-num">1</div>
-        <div><strong>Откройте через HTTPS или localhost</strong> — браузеры блокируют доступ к микрофону на обычном <code>http://</code> и <code>file://</code>.</div>
+        <div><strong>Откройте по HTTPS или localhost</strong> (например, через GitHub Pages) — на <code>file://</code> и <code>content://</code> браузеры блокируют микрофон.</div>
       </div>
       <div class="step">
         <div class="step-num">2</div>
-        <div>На принимающем устройстве нажмите <strong>«Слушать»</strong> и разрешите доступ к микрофону. Полоска VU-метра покажет, слышит ли микрофон звук.</div>
+        <div>На принимающем устройстве нажмите <strong>«Слушать»</strong> и разрешите доступ к микрофону. Полоска VU-метра покажет уровень звука.</div>
       </div>
       <div class="step">
         <div class="step-num">3</div>
@@ -829,18 +783,12 @@
       </div>
       <div class="step">
         <div class="step-num">4</div>
-        <div><strong>Держите динамик рядом с микрофоном</strong> (10–30 см) на громкости 60–80%, пока играет сигнал.</div>
+        <div>Когда сигнал закончится, приложение расшифрует его само. Если вокруг шумно — нажмите кнопку <strong>«⏹ Принять»</strong> вручную.</div>
       </div>
-      <p style="font-size:12.5px;color:var(--muted);line-height:1.45;margin:12px 0 14px;">
-        <strong>Режимы:</strong><br>
-        • <strong>4-FSK</strong> — быстрый цифровой звук для текста, фото, голосовых и файлов.<br>
-        • <strong>Морзе</strong> — классическая азбука Морзе (только короткий текст).
-      </p>
       <button class="full-btn primary" type="button" data-close="modal-guide">Понятно, закрыть</button>
     </div>
   </div>
 
-  <!-- Settings Modal (⚙️) -->
   <div id="modal-settings" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -872,9 +820,7 @@
   </div>
 
   <script>
-    // ===========================
     // 1. CRC32 & HELPERS
-    // ===========================
     const CRC_TABLE = (() => {
       const t = new Uint32Array(256);
       for (let i = 0; i < 256; i++) {
@@ -887,9 +833,7 @@
 
     function crc32(bytes) {
       let crc = 0xffffffff;
-      for (let i = 0; i < bytes.length; i++) {
-        crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-      }
+      for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
       return (crc ^ 0xffffffff) >>> 0;
     }
 
@@ -934,9 +878,7 @@
       return '';
     }
 
-    // ===========================
-    // 2. MORSE (RU / EN / DIGITS)
-    // ===========================
+    // 2. MORSE
     const MORSE_MAP = {
       'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---',
       'K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-',
@@ -956,10 +898,8 @@
       return str.toUpperCase().split('').map(c => MORSE_MAP[c] || '').filter(Boolean).join(' ');
     }
 
-    // ===========================
     // 3. PACKET FRAMING (ZM01)
-    // ===========================
-    const MAGIC = [0x5a, 0x4d, 0x30, 0x31]; // 'ZM01'
+    const MAGIC = [0x5a, 0x4d, 0x30, 0x31];
     const TYPE_TO_ID = { text: 1, image: 2, audio: 3, file: 4 };
     const ID_TO_TYPE = { 1: 'text', 2: 'image', 3: 'audio', 4: 'file' };
 
@@ -1003,12 +943,10 @@
       return { ok: true, type, name, payload, crc: actual.toString(16).toUpperCase().padStart(8, '0') };
     }
 
-    // ===========================
-    // 4. STATE & LOCAL STORAGE
-    // ===========================
+    // 4. STATE & STORAGE
     const STORAGE_KEY = 'zvuk_most_history_v2';
     const state = {
-      mode: 'fsk', // 'fsk' | 'morse'
+      mode: 'fsk',
       carrier: 1800,
       baud: 44,
       volume: 0.75,
@@ -1016,6 +954,7 @@
       analyser: null,
       micStream: null,
       rxTimer: null,
+      rxGetSnapshot: null,
       isRx: false,
       isTx: false,
       micError: '',
@@ -1040,9 +979,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) throw new Error('Web Audio API не поддерживается этим браузером');
       if (!state.audioCtx) state.audioCtx = new AC();
-      if (state.audioCtx.state === 'suspended') {
-        state.audioCtx.resume().catch(() => {});
-      }
+      if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
       return state.audioCtx;
     }
 
@@ -1081,23 +1018,16 @@
         const proto = location.protocol;
         const hint = (proto === 'file:' || (proto === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'))
           ? 'Микрофон требует HTTPS или localhost (сейчас открыто через ' + proto + '//).'
-          : 'Ваш браузер не поддерживает доступ к микрофону (mediaDevices.getUserMedia).';
+          : 'Ваш браузер не поддерживает доступ к микрофону.';
         const e = new Error(hint);
         e.name = 'SecurityError';
         throw e;
       }
-
-      // First try raw acoustic constraints without AGC/noiseSuppression/echoCancellation
       try {
         return await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false
-          }
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
         });
       } catch (firstErr) {
-        // Fallback for strict mobile browsers / old drivers
         if (firstErr && (firstErr.name === 'OverconstrainedError' || firstErr.name === 'TypeError')) {
           return await navigator.mediaDevices.getUserMedia({ audio: true });
         }
@@ -1109,33 +1039,36 @@
       const dot = $('status-dot');
       const txt = $('status-text');
       const vizBar = $('viz-bar');
+      const flushBtn = $('btn-flush-rx');
       const modeName = state.mode === 'fsk' ? '4-FSK' : 'Морзе';
 
       if (state.isTx) {
         dot.className = 'status-dot tx';
         txt.textContent = `Передача (${modeName})...`;
         vizBar.classList.add('show');
+        flushBtn.classList.remove('show');
         $('viz-label').textContent = 'TX • Звук';
       } else if (state.isRx) {
         dot.className = 'status-dot rx';
         txt.textContent = `Слушаю (${modeName})`;
         vizBar.classList.add('show');
+        flushBtn.classList.add('show');
         $('viz-label').textContent = state.rxInFrame ? 'RX • Приём...' : 'RX • Слушаю';
       } else if (state.micError) {
         dot.className = 'status-dot err';
         txt.textContent = 'Ошибка микрофона';
         vizBar.classList.remove('show');
+        flushBtn.classList.remove('show');
       } else {
         dot.className = 'status-dot';
         txt.textContent = `Готов • ${modeName}`;
         vizBar.classList.remove('show');
+        flushBtn.classList.remove('show');
       }
     }
 
     function saveHistory() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(-40)));
-      } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(-40))); } catch (_) {}
     }
 
     function loadHistory() {
@@ -1147,25 +1080,16 @@
         state.history = list;
         for (const item of list) {
           addMessage({
-            dir: item.dir,
-            type: item.type,
-            name: item.name,
-            text: item.text,
-            mime: item.mime,
-            bytes: item.b64 ? base64ToBytes(item.b64) : undefined,
-            time: item.time,
-            persist: false
+            dir: item.dir, type: item.type, name: item.name, text: item.text,
+            mime: item.mime, bytes: item.b64 ? base64ToBytes(item.b64) : undefined,
+            time: item.time, persist: false
           });
         }
         return true;
-      } catch (_) {
-        return false;
-      }
+      } catch (_) { return false; }
     }
 
-    // ===========================
-    // 5. AUDIO SYNTHESIS (TX)
-    // ===========================
+    // 5. AUDIO TX
     function fskTones() {
       const step = 220;
       const c = state.carrier;
@@ -1177,7 +1101,6 @@
       const tones = fskTones();
       const syncFreq = state.carrier + 950;
       const dibits = [];
-
       for (let i = 0; i < 16; i++) dibits.push(3);
       dibits.push(0, 3, 1, 2, 0, 3, 1, 2);
 
@@ -1230,7 +1153,6 @@
         const n = Math.floor(sec * sampleRate);
         for (let i = 0; i < n; i++) out.push(0);
       };
-
       addSil(0.12);
       for (const ch of morse) {
         if (ch === '.') { addTone(dotSec); addSil(dotSec); }
@@ -1272,17 +1194,12 @@
       if (state.analyser) src.connect(state.analyser);
       state.isTx = true;
       updateStatus();
-      await new Promise((resolve) => {
-        src.onended = resolve;
-        src.start();
-      });
+      await new Promise((resolve) => { src.onended = resolve; src.start(); });
       state.isTx = false;
       updateStatus();
     }
 
-    // ===========================
-    // 6. AUDIO DECODING (RX)
-    // ===========================
+    // 6. AUDIO RX & MANUAL STOP/FLUSH
     function goertzel(samples, sampleRate, freq) {
       const n = samples.length;
       if (!n) return 0;
@@ -1319,9 +1236,7 @@
           startAt = s + 24;
           continue;
         }
-        if (startAt !== -1 && s >= startAt) {
-          dibits.push(Math.max(0, best - 1));
-        }
+        if (startAt !== -1 && s >= startAt) dibits.push(Math.max(0, best - 1));
       }
       if (dibits.length < 16) return { error: 'Сигнал не распознан' };
       const bytes = [];
@@ -1337,6 +1252,7 @@
     function stopListen() {
       clearInterval(state.rxTimer);
       state.rxTimer = null;
+      state.rxGetSnapshot = null;
       if (state.micStream) {
         state.micStream.getTracks().forEach(t => t.stop());
         state.micStream = null;
@@ -1348,6 +1264,30 @@
       $('vu-fill').style.width = '0%';
       $('btn-listen').classList.remove('active');
       $('listen-label').textContent = 'Слушать';
+      updateStatus();
+    }
+
+    function flushRxManually() {
+      if (!state.isRx || !state.audioCtx) return;
+      if (state.mode === 'morse') {
+        if (state.morseBuf) {
+          state.morseText += MORSE_REV[state.morseBuf] || '?';
+          state.morseBuf = '';
+        }
+        if (state.morseText.trim()) {
+          addMessage({ dir: 'in', type: 'text', text: state.morseText.trim() });
+          state.morseText = '';
+          showToast('Сообщение Морзе принято!');
+        } else {
+          showToast('В буфере Морзе пока пусто');
+        }
+        updateStatus();
+        return;
+      }
+      if (!state.rxGetSnapshot) return;
+      const captured = state.rxGetSnapshot();
+      if (!captured.length) return showToast('Буфер пуст — сначала примите звук');
+      handleDecoded(decodeFsk(captured, state.audioCtx.sampleRate));
       updateStatus();
     }
 
@@ -1368,12 +1308,20 @@
         $('btn-listen').classList.add('active');
         $('listen-label').textContent = 'Стоп';
         updateStatus();
-        showToast('Микрофон активен! Жду звуковое сообщение...');
+        showToast('Микрофон активен! Нажмите «⏹ Принять» для ручной остановки.');
 
         const timeBuf = new Float32Array(analyser.fftSize);
         const maxRing = ctx.sampleRate * 12;
         const ring = new Float32Array(maxRing);
         let ringLen = 0;
+
+        state.rxGetSnapshot = () => {
+          const snap = ring.slice(0, ringLen);
+          ringLen = 0;
+          state.rxInFrame = false;
+          state.rxSilence = 0;
+          return snap;
+        };
 
         state.rxTimer = setInterval(() => {
           if (!state.analyser) return;
@@ -1382,12 +1330,8 @@
           for (let i = 0; i < timeBuf.length; i++) sum += timeBuf[i] * timeBuf[i];
           const rms = Math.sqrt(sum / timeBuf.length);
           state.currentRms = rms;
+          $('vu-fill').style.width = Math.min(100, Math.round(rms * 380)) + '%';
 
-          // Update VU Meter
-          const pct = Math.min(100, Math.round(rms * 380));
-          $('vu-fill').style.width = pct + '%';
-
-          // Append to ring buffer efficiently
           if (ringLen + timeBuf.length > maxRing) {
             ring.copyWithin(0, timeBuf.length, ringLen);
             ringLen -= timeBuf.length;
@@ -1420,8 +1364,7 @@
           } else {
             if (!state.rxInFrame && rms > 0.04 && ringLen > 2048) {
               const tail = ring.subarray(ringLen - 2048, ringLen);
-              const mag = goertzel(tail, ctx.sampleRate, state.carrier + 950);
-              if (mag > 0.02) {
+              if (goertzel(tail, ctx.sampleRate, state.carrier + 950) > 0.02) {
                 state.rxInFrame = true;
                 state.rxSilence = 0;
                 updateStatus();
@@ -1430,10 +1373,7 @@
             if (state.rxInFrame) {
               if (rms < 0.018) state.rxSilence++; else state.rxSilence = 0;
               if (state.rxSilence > 16) {
-                state.rxInFrame = false;
-                state.rxSilence = 0;
-                const captured = ring.slice(0, ringLen);
-                ringLen = 0;
+                const captured = state.rxGetSnapshot();
                 handleDecoded(decodeFsk(captured, ctx.sampleRate));
                 updateStatus();
               }
@@ -1454,22 +1394,16 @@
     }
 
     function handleDecoded(res) {
-      if (!res || !res.ok) {
-        showToast(res?.error || 'Не удалось расшифровать сигнал');
-        return;
-      }
+      if (!res || !res.ok) return showToast(res?.error || 'Не удалось расшифровать сигнал');
       addMessage({ dir: 'in', type: res.type, name: res.name, bytes: res.payload });
       showToast('Сообщение принято!');
     }
 
-    // ===========================
     // 7. CHAT UI
-    // ===========================
     function addMessage({ dir, type, name, text, bytes, mime, wavBlob, time, persist = true }) {
       const feed = $('chat-feed');
       const row = document.createElement('div');
       row.className = `msg-row ${dir}`;
-
       const b = document.createElement('div');
       b.className = 'bubble';
 
@@ -1510,7 +1444,7 @@
             <div class="file-name">${name || 'file.bin'}</div>
             <div class="file-size">${formatSize(bytes.length)}</div>
           </div>
-          <a href="${url}" download="${name || 'file.bin'}" style="color:#7dd3fc;font-size:12px;font-weight:700;text-decoration:none;">Скачать</a>
+          <a href="${url}" download="${name || 'file.bin'}" style="color:#ffd0b5;font-size:12px;font-weight:700;text-decoration:none;">Скачать</a>
         `;
         b.appendChild(card);
       }
@@ -1535,7 +1469,6 @@
       tm.textContent = t + (dir === 'out' ? ' ✓' : '');
       footer.appendChild(tm);
       b.appendChild(footer);
-
       row.appendChild(b);
       feed.appendChild(row);
       feed.scrollTop = feed.scrollHeight;
@@ -1549,9 +1482,7 @@
       }
     }
 
-    // ===========================
     // 8. ATTACHMENTS & VOICE
-    // ===========================
     function compressImage(file) {
       return new Promise((resolve, reject) => {
         const img = new Image();
@@ -1568,9 +1499,7 @@
           c.toBlob(async (blob) => {
             if (!blob) return reject(new Error('Ошибка сжатия'));
             resolve({
-              type: 'image',
-              name: 'photo.jpg',
-              mime: 'image/jpeg',
+              type: 'image', name: 'photo.jpg', mime: 'image/jpeg',
               bytes: new Uint8Array(await blob.arrayBuffer()),
               previewUrl: URL.createObjectURL(blob),
             });
@@ -1599,33 +1528,21 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        if (file.type.startsWith('image/')) {
-          state.attachment = await compressImage(file);
-        } else {
-          state.attachment = {
-            type: 'file',
-            name: file.name,
-            bytes: new Uint8Array(await file.arrayBuffer()),
-          };
-        }
+        state.attachment = file.type.startsWith('image/')
+          ? await compressImage(file)
+          : { type: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
         renderAttachment();
-      } catch (err) {
-        showToast(err.message);
-      }
+      } catch (err) { showToast(err.message); }
       e.target.value = '';
     };
     $('btn-remove-att').onclick = () => { state.attachment = null; renderAttachment(); };
 
     $('btn-voice').onclick = async () => {
-      if (state.isRecording && state.mediaRecorder) {
-        state.mediaRecorder.stop();
-        return;
-      }
+      if (state.isRecording && state.mediaRecorder) return state.mediaRecorder.stop();
       try {
         ensureAudioContextFromGesture();
         const stream = await requestMicrophoneStream();
         hideMicBanner();
-
         const mime = getBestAudioMimeType();
         const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
         state.voiceChunks = [];
@@ -1657,34 +1574,25 @@
       }
     };
 
-    // ===========================
-    // 9. SEND MESSAGE & TEST
-    // ===========================
+    // 9. SEND & TEST
     $('composer').onsubmit = async (e) => {
       e.preventDefault();
       if (state.isTx) return showToast('Дождитесь окончания передачи');
       const text = $('msg-input').value.trim();
       const att = state.attachment;
       if (!text && !att) return;
-
       const type = att ? att.type : 'text';
       const name = att ? att.name : 'msg.txt';
       const mime = att ? att.mime : undefined;
       const bytes = att ? att.bytes : new TextEncoder().encode(text);
-
-      let synth;
-      if (state.mode === 'morse' && type === 'text') {
-        synth = synthMorse(text);
-      } else {
-        synth = synthFsk(buildPacket({ type, name, payload: bytes }));
-      }
+      const synth = (state.mode === 'morse' && type === 'text')
+        ? synthMorse(text)
+        : synthFsk(buildPacket({ type, name, payload: bytes }));
       const wavBlob = pcmToWavBlob(synth.pcm, synth.sampleRate);
-
       addMessage({ dir: 'out', type, name, text: att ? undefined : text, bytes, mime, wavBlob });
       state.attachment = null;
       renderAttachment();
       $('msg-input').value = '';
-
       await playPcm(synth.pcm, synth.sampleRate);
     };
 
@@ -1697,9 +1605,7 @@
       setTimeout(() => handleDecoded(decodeFsk(synth.pcm, synth.sampleRate)), 280);
     }
 
-    // ===========================
-    // 10. VISUALIZER LOOP
-    // ===========================
+    // 10. VISUALIZER
     function startViz() {
       const canvas = $('viz-canvas');
       const ctx = canvas.getContext('2d');
@@ -1707,10 +1613,10 @@
       const draw = () => {
         if ($('viz-bar').classList.contains('show')) {
           const w = canvas.width = canvas.clientWidth || 260;
-          const h = canvas.height = canvas.clientHeight || 30;
-          ctx.fillStyle = '#080e1a';
+          const h = canvas.height = canvas.clientHeight || 26;
+          ctx.fillStyle = '#0d0d0d';
           ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = state.isTx ? '#f59e0b' : '#10b981';
+          ctx.strokeStyle = state.isTx ? '#FF5500' : '#10b981';
           ctx.lineWidth = 2;
           ctx.beginPath();
           if (state.analyser) {
@@ -1735,17 +1641,13 @@
       requestAnimationFrame(draw);
     }
 
-    // ===========================
     // 11. CONTROLS & INIT
-    // ===========================
     $('btn-listen').onclick = toggleListen;
+    $('btn-flush-rx').onclick = flushRxManually;
     $('btn-retry-mic').onclick = startListen;
     $('btn-close-banner').onclick = hideMicBanner;
     $('btn-test').onclick = runLoopbackTest;
-    $('btn-loopback').onclick = () => {
-      $('modal-settings').classList.remove('open');
-      runLoopbackTest();
-    };
+    $('btn-loopback').onclick = () => { $('modal-settings').classList.remove('open'); runLoopbackTest(); };
     $('btn-guide').onclick = () => $('modal-guide').classList.add('open');
     $('btn-settings').onclick = () => $('modal-settings').classList.add('open');
     document.querySelectorAll('[data-close]').forEach(btn => {
@@ -1779,9 +1681,7 @@
         const ctx = ensureAudioContextFromGesture();
         const buf = await ctx.decodeAudioData(await file.arrayBuffer());
         handleDecoded(decodeFsk(buf.getChannelData(0), buf.sampleRate));
-      } catch (err) {
-        showToast('Не удалось прочитать WAV: ' + err.message);
-      }
+      } catch (err) { showToast('Не удалось прочитать WAV: ' + err.message); }
       e.target.value = '';
     };
 
